@@ -1,9 +1,7 @@
 # CivicMesh
 
-<!-- Status badges: enable once the GitHub repository exists (replace <owner>/<repo>).
-[![CI](https://github.com/<owner>/<repo>/actions/workflows/ci.yml/badge.svg)](https://github.com/<owner>/<repo>/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/<owner>/<repo>/actions/workflows/codeql.yml/badge.svg)](https://github.com/<owner>/<repo>/actions/workflows/codeql.yml)
--->
+[![CI](https://github.com/LeonardoGarciaMelo/civicmesh/actions/workflows/ci.yml/badge.svg)](https://github.com/LeonardoGarciaMelo/civicmesh/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/LeonardoGarciaMelo/civicmesh/actions/workflows/codeql.yml/badge.svg)](https://github.com/LeonardoGarciaMelo/civicmesh/actions/workflows/codeql.yml)
 
 **Digital-government infrastructure for a fictional country** — a learning and portfolio project.
 
