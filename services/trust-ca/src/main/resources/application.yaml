@@ -1,0 +1,20 @@
+spring:
+  application:
+    name: trust-ca
+  autoconfigure:
+    # No users exist yet (authentication arrives in phases 1-2). Without this exclusion Spring Boot creates an
+    # in-memory user and prints its generated password to the log.
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # Only the health endpoint is exposed over HTTP; env, beans, heapdump, ... are not even registered.
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        # /actuator/health/liveness and /readiness, used by Docker and Kubernetes health checks.
+        enabled: true

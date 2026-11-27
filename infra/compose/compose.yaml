@@ -1,0 +1,32 @@
+# Local development stack.
+# Run from the repository root:  docker compose --env-file .env -f infra/compose/compose.yaml up -d
+#
+# Only what the current phase needs runs here. Kafka, RabbitMQ, Redis, OpenFGA, ... are added in the phase
+# that first uses them.
+
+name: civicmesh
+
+services:
+  postgres:
+    # Pinned major.minor. 18.x rather than the brand-new 19.0: tooling such as Flyway lags behind new majors.
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      # One database (and one owner role) per service, see docs/adr/0003. Format: "name:password name:password"
+      CIVICMESH_DATABASES: ${CIVICMESH_DATABASES:?set CIVICMESH_DATABASES in .env}
+    ports:
+      # Bound to localhost only: the database is never reachable from other machines on the network.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:

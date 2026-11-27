@@ -1,0 +1,123 @@
+# CivicMesh
+
+<!-- Status badges: enable once the GitHub repository exists (replace <owner>/<repo>).
+[![CI](https://github.com/<owner>/<repo>/actions/workflows/ci.yml/badge.svg)](https://github.com/<owner>/<repo>/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/<owner>/<repo>/actions/workflows/codeql.yml/badge.svg)](https://github.com/<owner>/<repo>/actions/workflows/codeql.yml)
+-->
+
+**Digital-government infrastructure for a fictional country** — a learning and portfolio project.
+
+CivicMesh lets the government agencies of a fictional country exchange data securely, while citizens stay
+in control of their own data. It is inspired by **Estonia's [X-Road](https://x-road.global/)**, the open-source
+data-exchange layer behind that country's digital government, and is built only from public standards and
+documentation.
+
+> CivicMesh is an independent learning project. It is not affiliated with, endorsed by, or a copy of any
+> real government system. Every name, organization and dataset in it is fictional
+> ([ADR-0004](docs/adr/0004-fictional-country-and-agencies.md)).
+
+### In plain words
+
+When you move house today, you tell the traffic department, the tax office and the health clinic — each one
+separately. With CivicMesh you tell one agency once, and every agency that needs to know is informed.
+No agency can pretend to be another, because each one has its own digital identity (a certificate). Every
+access is recorded, so in the citizen portal you can see entries such as *"the Traffic Department read your
+address on 3 March, to renew your driving licence"*.
+
+## What it will do
+
+- **Trust** — its own certificate authority (offline root + issuing CA), agency onboarding via CSR,
+  short-lived certificates, revocation via CRL and OCSP.
+- **Identity** — an OpenID Connect provider with PKCE, TOTP MFA, levels of assurance and step-up.
+- **Secure bus** — a security server in front of each agency: mTLS, signed messages (JWS), timestamps
+  and audit on both sides.
+- **Transparency** — a Merkle-tree audit log, and a dashboard where citizens see who accessed their data and why.
+- **Authorization** — RBAC, ABAC, ReBAC (OpenFGA), consent, segregation of duties and audited emergency access.
+- **Events** — Kafka, RabbitMQ with DLQ, Transactional Outbox, idempotent consumers, Sagas, Event Sourcing and CQRS.
+- **Documents** — PDF signatures verifiable offline.
+
+The full specification is in [docs/SPEC.md](docs/SPEC.md).
+
+## Target architecture
+
+```mermaid
+flowchart LR
+    citizen([Citizen]) --> portal[Citizen portal]
+    portal --> idp[Identity provider<br/>OIDC + MFA]
+    portal --> ssA
+
+    subgraph AgencyA[Agency A]
+        ssA[Security server] --> svcA[Agency service]
+    end
+    subgraph AgencyB[Agency B]
+        ssB[Security server] --> svcB[Agency service]
+    end
+
+    ssA <== "mTLS + signed messages" ==> ssB
+    ca[Trust CA] -. certificates .-> ssA & ssB
+    ssA & ssB --> audit[(Merkle audit log)]
+    ssA & ssB --> policy[Policy service]
+```
+
+## Status
+
+| Phase | Scope | Status |
+|---|---|---|
+| 0 | Foundation: monorepo, CI, Docker Compose, ADRs | ✅ Done |
+| 1 | Trust: CA, onboarding, mTLS, revocation | ⏳ Next |
+| 2 | Identity: OIDC, MFA, levels of assurance, step-up | |
+| 3 | Bus: signed messages, audit, Merkle log, token exchange | |
+| 4 | Authorization: RBAC, ABAC, ReBAC, consent, emergency access | |
+| 5 | Events: Kafka, Outbox, DLQ, transparency dashboard | |
+| 6 | Full service: "open a company" with Saga and Event Sourcing | |
+| 7 | Documents: PDF signing and timestamping | |
+| 8 | Production: Kubernetes, GitOps, observability, SLOs, load, chaos, supply chain | |
+
+## Repository layout
+
+```
+libs/problem-details/   RFC 9457 error catalog and shared error handling
+services/trust-ca/      certificate authority service
+infra/compose/          local Docker Compose stack
+docs/adr/               architecture decision records
+docs/SPEC.md            product specification
+```
+
+## Getting started
+
+**Requirements:** Java 25 and Docker. Maven is *not* required — the wrapper (`./mvnw`) downloads the
+pinned version and verifies its checksum.
+
+```bash
+# Build and run all tests (unit + integration), formatting and dependency checks
+./mvnw verify
+
+# Fix formatting
+./mvnw spotless:apply
+
+# Local infrastructure
+cp .env.example .env          # then edit the passwords
+docker compose --env-file .env -f infra/compose/compose.yaml up -d
+
+# Run the trust CA (only health is public: http://localhost:8080/actuator/health)
+./mvnw -pl services/trust-ca -am spring-boot:run
+```
+
+## Engineering rules
+
+1. Everything fictional — no real government names, logos or systems.
+2. Deny by default — every endpoint requires authentication and authorization, proven by a test.
+3. No dual writes — events only through a Transactional Outbox.
+4. Every write accepts an `Idempotency-Key`; every consumer is idempotent.
+5. Read-then-write on shared state uses locking or optimistic versioning, with a concurrency test.
+6. No secrets, keys or certificates in the repository.
+7. No personal data in logs.
+8. Real tests only; a phase ends with green CI.
+9. RFC 9457 errors, `/v1` APIs, decisions recorded as [ADRs](docs/adr/).
+
+## Tech stack
+
+Java 25 · Spring Boot 4.2 · Spring Security · BouncyCastle · Nimbus JOSE · PostgreSQL · Flyway · Kafka ·
+RabbitMQ · Redis · OpenFGA · Resilience4j · React + TypeScript + Vite · JUnit 5 · Testcontainers · Pact ·
+k6 · Docker Compose · Kubernetes (k3s) · Helm · ArgoCD · OpenBao · OpenTelemetry · Prometheus · Grafana ·
+Loki · GitHub Actions · CodeQL · Trivy · cosign

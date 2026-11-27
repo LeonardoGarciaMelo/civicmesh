@@ -1,0 +1,50 @@
+# ---- Secrets (rule 6: no secret, key or certificate in the repository) ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.cer
+*.der
+*.csr
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.truststore
+secrets/
+
+# ---- Maven ----
+target/
+!.mvn/wrapper/maven-wrapper.properties
+.mvn/wrapper/maven-wrapper.jar
+.flattened-pom.xml
+dependency-reduced-pom.xml1
+
+# ---- Node / front-end ----
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# ---- IDEs and editors ----
+.idea/
+*.iml
+.vscode/
+!.vscode/extensions.json
+.settings/
+.project
+.classpath
+.factorypath
+
+# ---- OS ----
+.DS_Store
+Thumbs.db
+
+# ---- Logs ----
+*.log
+logs/
+
+CLAUDE.local.md
+Projeto.md
