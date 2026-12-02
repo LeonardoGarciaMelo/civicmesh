@@ -25,13 +25,17 @@
 
     <modules>
         <module>libs/problem-details</module>
+        <module>libs/pki</module>
         <module>services/trust-ca</module>
+        <module>tools/ca-cli</module>
     </modules>
 
     <properties>
         <java.version>25</java.version>
 
         <!-- Versions not managed by the Spring Boot parent -->
+        <bouncycastle.version>1.87</bouncycastle.version>
+        <picocli.version>4.7.7</picocli.version>
         <spotless-maven-plugin.version>3.12.0</spotless-maven-plugin.version>
         <palantir-java-format.version>2.103.0</palantir-java-format.version>
     </properties>
@@ -43,6 +47,23 @@
                 <groupId>org.civicmesh</groupId>
                 <artifactId>problem-details</artifactId>
                 <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.civicmesh</groupId>
+                <artifactId>pki</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <!-- Third-party libraries -->
+            <dependency>
+                <groupId>org.bouncycastle</groupId>
+                <artifactId>bcpkix-jdk18on</artifactId>
+                <version>${bouncycastle.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>info.picocli</groupId>
+                <artifactId>picocli</artifactId>
+                <version>${picocli.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

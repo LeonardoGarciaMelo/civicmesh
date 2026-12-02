@@ -47,3 +47,8 @@ palantir-java-format). Unit tests are `*Test` (Surefire); integration tests are 
 - Internal library versions are managed in the root `dependencyManagement`; modules declare them without
   a version.
 - Services can still be built and deployed independently (`./mvnw -pl services/trust-ca -am package`).
+
+## Amendments
+
+- **2026-12-01:** added `tools/` to the layout, for operator command-line tools that are neither deployable
+  services nor libraries (first: `tools/ca-cli`, the offline CA tool of ADR-0007).

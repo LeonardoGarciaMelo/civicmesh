@@ -15,3 +15,5 @@ Format: a lightweight [MADR](https://adr.github.io/madr/). Copy [template.md](te
 | [0004](0004-fictional-country-and-agencies.md) | Fictional country and agencies | Accepted |
 | [0005](0005-rfc-9457-errors-on-spring-problem-detail.md) | RFC 9457 errors on Spring's native ProblemDetail | Accepted |
 | [0006](0006-deny-by-default-security-baseline.md) | Deny-by-default security baseline | Accepted |
+| [0007](0007-pki-hierarchy-and-certificate-profile.md) | PKI hierarchy and certificate profile | Accepted |
+| [0008](0008-agency-onboarding-and-operator-authentication.md) | Agency onboarding and operator authentication | Accepted |

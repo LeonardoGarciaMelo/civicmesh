@@ -62,7 +62,7 @@ flowchart LR
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Foundation: monorepo, CI, Docker Compose, ADRs | ✅ Done |
-| 1 | Trust: CA, onboarding, mTLS, revocation | ⏳ Next |
+| 1 | Trust: CA, onboarding, mTLS, revocation | 🚧 In progress |
 | 2 | Identity: OIDC, MFA, levels of assurance, step-up | |
 | 3 | Bus: signed messages, audit, Merkle log, token exchange | |
 | 4 | Authorization: RBAC, ABAC, ReBAC, consent, emergency access | |
@@ -75,7 +75,9 @@ flowchart LR
 
 ```
 libs/problem-details/   RFC 9457 error catalog and shared error handling
+libs/pki/               certificate profile: keys, serial numbers, certificate building
 services/trust-ca/      certificate authority service
+tools/ca-cli/           offline CA tool for key ceremonies (root CA)
 infra/compose/          local Docker Compose stack
 docs/adr/               architecture decision records
 docs/SPEC.md            product specification
