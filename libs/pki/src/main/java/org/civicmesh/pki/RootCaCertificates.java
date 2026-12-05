@@ -13,12 +13,9 @@ import org.bouncycastle.asn1.x509.BasicConstraints;
 import org.bouncycastle.asn1.x509.Extension;
 import org.bouncycastle.asn1.x509.KeyUsage;
 import org.bouncycastle.cert.X509v3CertificateBuilder;
-import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
 import org.bouncycastle.cert.jcajce.JcaX509ExtensionUtils;
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
-import org.bouncycastle.operator.ContentSigner;
 import org.bouncycastle.operator.OperatorCreationException;
-import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 
 /**
  * Builds the self-signed root CA certificate of the CivicMesh profile (ADR-0007).
@@ -68,14 +65,8 @@ public final class RootCaCertificates {
                             false,
                             extensionUtils.createSubjectKeyIdentifier(keyPair.getPublic()));
 
-            ContentSigner signer = new JcaContentSignerBuilder(KEY_CURVE.signatureAlgorithm())
-                    .setSecureRandom(random)
-                    .build(keyPair.getPrivate());
-            X509Certificate certificate = new JcaX509CertificateConverter().getCertificate(builder.build(signer));
-
-            // Self-check: fails if the private key does not belong to the public key being certified.
-            certificate.verify(keyPair.getPublic());
-            return certificate;
+            // Self-signed: the key being certified also signs. Verification fails if the two halves do not match.
+            return CertificateSigning.signAndVerify(builder, keyPair.getPrivate(), keyPair.getPublic(), random);
         } catch (GeneralSecurityException | OperatorCreationException | IOException e) {
             throw new PkiException("Could not create the root CA certificate", e);
         }

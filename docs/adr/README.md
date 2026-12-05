@@ -17,3 +17,4 @@ Format: a lightweight [MADR](https://adr.github.io/madr/). Copy [template.md](te
 | [0006](0006-deny-by-default-security-baseline.md) | Deny-by-default security baseline | Accepted |
 | [0007](0007-pki-hierarchy-and-certificate-profile.md) | PKI hierarchy and certificate profile | Accepted |
 | [0008](0008-agency-onboarding-and-operator-authentication.md) | Agency onboarding and operator authentication | Accepted |
+| [0009](0009-issuing-ca-key-ceremony.md) | Issuing CA key ceremony | Accepted |

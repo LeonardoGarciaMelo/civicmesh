@@ -1,9 +1,13 @@
 package org.civicmesh.pki;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
+import java.security.cert.CertificateException;
+import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.util.HexFormat;
 import org.bouncycastle.openssl.jcajce.JcaPEMWriter;
@@ -22,6 +26,24 @@ public final class CertificateEncoding {
             throw new PkiException("Could not PEM-encode the certificate", e);
         }
         return out.toString();
+    }
+
+    /**
+     * Parses exactly one PEM certificate.
+     *
+     * @throws IllegalArgumentException if the text is not one valid X.509 certificate
+     */
+    public static X509Certificate fromPem(String pem) {
+        try {
+            var certificates = CertificateFactory.getInstance("X.509")
+                    .generateCertificates(new ByteArrayInputStream(pem.getBytes(StandardCharsets.US_ASCII)));
+            if (certificates.size() != 1 || !(certificates.iterator().next() instanceof X509Certificate certificate)) {
+                throw new IllegalArgumentException("Expected exactly one X.509 certificate.");
+            }
+            return certificate;
+        } catch (CertificateException e) {
+            throw new IllegalArgumentException("Not a valid PEM certificate.", e);
+        }
     }
 
     /**

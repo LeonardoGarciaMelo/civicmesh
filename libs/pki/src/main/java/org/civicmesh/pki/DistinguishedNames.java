@@ -14,11 +14,16 @@ public final class DistinguishedNames {
 
     public static final String ORGANIZATION = "CivicMesh";
     public static final String ROOT_CA_UNIT = "Root CA";
+    public static final String ISSUING_CA_UNIT = "Issuing CA";
 
     private DistinguishedNames() {}
 
     public static X500Name rootCa(String commonName) {
         return build(ROOT_CA_UNIT, commonName);
+    }
+
+    public static X500Name issuingCa(String commonName) {
+        return build(ISSUING_CA_UNIT, commonName);
     }
 
     private static X500Name build(String organizationalUnit, String commonName) {

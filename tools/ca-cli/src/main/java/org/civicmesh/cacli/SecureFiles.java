@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.FileAttribute;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
@@ -57,6 +58,22 @@ final class SecureFiles {
     /** Writes a file readable by everyone; for public material such as certificates. */
     static void writePublic(Path file, byte[] content) throws IOException {
         create(file, "rw-r--r--", content);
+    }
+
+    /**
+     * Replaces an existing private file atomically: the new content goes to a temporary file in the same directory,
+     * which is then renamed over the old one. A crash or full disk midway leaves the old file intact — never a
+     * half-written keystore, which would mean a lost CA key.
+     */
+    static void replacePrivate(Path file, byte[] content) throws IOException {
+        Path directory = file.toAbsolutePath().getParent();
+        Path temporary = Files.createTempFile(directory, ".replace-", ".tmp", attributes("rw-------"));
+        try {
+            Files.write(temporary, content);
+            Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
     }
 
     private static void create(Path file, String permissions, byte[] content) throws IOException {

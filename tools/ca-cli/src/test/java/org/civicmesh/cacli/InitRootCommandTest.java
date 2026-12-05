@@ -5,21 +5,16 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.PrintWriter;
-import java.io.StringWriter;
 import java.math.BigInteger;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
 import java.security.KeyStore;
 import java.security.PrivateKey;
-import java.security.SecureRandom;
 import java.security.Signature;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
-import java.time.Clock;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -35,7 +30,6 @@ import org.bouncycastle.pkcs.PKCS8EncryptedPrivateKeyInfo;
 import org.civicmesh.pki.CertificateEncoding;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import picocli.CommandLine;
 
 class InitRootCommandTest {
 
@@ -46,8 +40,7 @@ class InitRootCommandTest {
     @TempDir
     Path tempDir;
 
-    private final StringWriter out = new StringWriter();
-    private final StringWriter err = new StringWriter();
+    private final CliRunner cli = new CliRunner();
 
     @Test
     void createsAnEncryptedKeystoreAndAPublicCertificate() throws Exception {
@@ -55,7 +48,7 @@ class InitRootCommandTest {
 
         int exitCode = run(Map.of(PASSPHRASE_VARIABLE, PASSPHRASE), outDir);
 
-        assertThat(exitCode).as(err.toString()).isZero();
+        assertThat(exitCode).as(cli.err()).isZero();
         X509Certificate pemCertificate = readPem(outDir.resolve("root-ca.crt"));
         KeyStore keyStore = loadKeyStore(outDir.resolve("root-ca.p12"), PASSPHRASE);
 
@@ -155,14 +148,14 @@ class InitRootCommandTest {
         run(Map.of(PASSPHRASE_VARIABLE, PASSPHRASE), outDir);
 
         String fingerprint = CertificateEncoding.sha256Fingerprint(readPem(outDir.resolve("root-ca.crt")));
-        assertThat(out.toString()).contains(fingerprint);
+        assertThat(cli.out()).contains(fingerprint);
     }
 
     @Test
     void neverPrintsThePassphrase() {
         run(Map.of(PASSPHRASE_VARIABLE, PASSPHRASE), tempDir.resolve("root-ca"));
 
-        assertThat(out.toString() + err.toString()).doesNotContain(PASSPHRASE);
+        assertThat(cli.out() + cli.err()).doesNotContain(PASSPHRASE);
     }
 
     @Test
@@ -174,7 +167,7 @@ class InitRootCommandTest {
         int exitCode = run(Map.of(PASSPHRASE_VARIABLE, PASSPHRASE), outDir);
 
         assertThat(exitCode).isEqualTo(1);
-        assertThat(err.toString()).contains("already exists");
+        assertThat(cli.err()).contains("already exists");
         assertThat(Files.readAllBytes(outDir.resolve("root-ca.p12"))).isEqualTo(original);
     }
 
@@ -186,7 +179,7 @@ class InitRootCommandTest {
         int exitCode = run(Map.of(PASSPHRASE_VARIABLE, PASSPHRASE), outDir);
 
         assertThat(exitCode).isEqualTo(1);
-        assertThat(err.toString()).contains("git working tree");
+        assertThat(cli.err()).contains("git working tree");
         assertThat(outDir).doesNotExist();
     }
 
@@ -197,7 +190,7 @@ class InitRootCommandTest {
         int exitCode = run(Map.of(PASSPHRASE_VARIABLE, "too-short"), outDir);
 
         assertThat(exitCode).isEqualTo(1);
-        assertThat(err.toString()).contains("at least 16 characters");
+        assertThat(cli.err()).contains("at least 16 characters");
         assertThat(outDir.resolve("root-ca.p12")).doesNotExist();
     }
 
@@ -206,7 +199,7 @@ class InitRootCommandTest {
         int exitCode = run(Map.of(), tempDir.resolve("root-ca"));
 
         assertThat(exitCode).isEqualTo(1);
-        assertThat(err.toString()).contains(PASSPHRASE_VARIABLE + " is not set");
+        assertThat(cli.err()).contains(PASSPHRASE_VARIABLE + " is not set");
     }
 
     @Test
@@ -216,7 +209,7 @@ class InitRootCommandTest {
         int exitCode = execute(Map.of(), "init-root", "--out-dir", outDir.toString());
 
         assertThat(exitCode).isEqualTo(1);
-        assertThat(err.toString()).contains("--passphrase-env");
+        assertThat(cli.err()).contains("--passphrase-env");
     }
 
     @Test
@@ -224,7 +217,7 @@ class InitRootCommandTest {
         int exitCode = execute(Map.of(PASSPHRASE_VARIABLE, PASSPHRASE), "init-root");
 
         assertThat(exitCode).isEqualTo(2); // picocli: invalid usage
-        assertThat(err.toString()).contains("--out-dir");
+        assertThat(cli.err()).contains("--out-dir");
     }
 
     private int run(Map<String, String> environment, Path outDir) {
@@ -232,24 +225,8 @@ class InitRootCommandTest {
                 environment, "init-root", "--out-dir", outDir.toString(), "--passphrase-env", PASSPHRASE_VARIABLE);
     }
 
-    /** Runs the real command line, with a fixed clock and a fake environment and no terminal. */
     private int execute(Map<String, String> environment, String... args) {
-        CommandLine.IFactory factory = new CommandLine.IFactory() {
-            @Override
-            public <K> K create(Class<K> type) throws Exception {
-                if (type == InitRootCommand.class) {
-                    return type.cast(new InitRootCommand(
-                            new Passphrases(environment, () -> null),
-                            Clock.fixed(NOW, ZoneOffset.UTC),
-                            new SecureRandom()));
-                }
-                return CommandLine.defaultFactory().create(type);
-            }
-        };
-        CommandLine commandLine = CaCli.commandLine(factory);
-        commandLine.setOut(new PrintWriter(out, true));
-        commandLine.setErr(new PrintWriter(err, true));
-        return commandLine.execute(args);
+        return cli.run(environment, NOW, args);
     }
 
     private static X509Certificate readPem(Path file) throws Exception {
