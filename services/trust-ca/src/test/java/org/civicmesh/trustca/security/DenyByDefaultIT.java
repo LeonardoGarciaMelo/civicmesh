@@ -9,6 +9,7 @@ import java.net.http.HttpResponse;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import org.civicmesh.trustca.TestDatabase;
 import org.civicmesh.trustca.TestIssuingCaKeystore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -51,9 +52,10 @@ class DenyByDefaultIT {
     @Qualifier("requestMappingHandlerMapping")
     private RequestMappingHandlerMapping handlerMapping;
 
-    /** The service refuses to start without a valid issuing CA; tests use one generated at runtime (rule 6). */
+    /** A real PostgreSQL, and an issuing CA generated at runtime (rule 6): the service needs both to start. */
     @DynamicPropertySource
-    static void issuingCa(DynamicPropertyRegistry registry) {
+    static void environment(DynamicPropertyRegistry registry) {
+        TestDatabase.register(registry);
         TestIssuingCaKeystore.register(registry);
     }
 

@@ -1,5 +1,5 @@
 # Local development stack.
-# Run from the repository root:  docker compose --env-file .env -f infra/compose/compose.yaml up -d
+# Started through the root compose.yaml: run `docker compose up -d` from the repository root.
 #
 # Only what the current phase needs runs here. Kafka, RabbitMQ, Redis, OpenFGA, ... are added in the phase
 # that first uses them.

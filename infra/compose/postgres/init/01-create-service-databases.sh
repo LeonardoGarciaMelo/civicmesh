@@ -2,7 +2,7 @@
 # Creates one database and one owner role per service (database-per-service, docs/adr/0003).
 #
 # Runs once, when the Postgres data volume is first initialized. To re-run it, remove the volume:
-#   docker compose --env-file .env -f infra/compose/compose.yaml down -v
+#   docker compose down -v      (from the repository root)
 #
 # Input: CIVICMESH_DATABASES="trustca:secret1 identity:secret2"
 set -euo pipefail

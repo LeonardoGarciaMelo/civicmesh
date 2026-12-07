@@ -1,0 +1,10 @@
+# Entry point for the local stack: `docker compose up -d` from the repository root.
+#
+# Docker Compose reads `.env` from the directory of the compose file it is given. The services are defined in
+# infra/compose/compose.yaml, but `.env` lives here at the root (Spring Boot reads it too), so this file includes
+# them and points them at the root `.env`.
+name: civicmesh
+
+include:
+  - path: infra/compose/compose.yaml
+    env_file: .env

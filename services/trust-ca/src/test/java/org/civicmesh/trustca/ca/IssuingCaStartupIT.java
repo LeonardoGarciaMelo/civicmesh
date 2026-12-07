@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import org.civicmesh.trustca.TestDatabase;
 import org.civicmesh.trustca.TestIssuingCaKeystore;
 import org.civicmesh.trustca.TrustCaApplication;
 import org.junit.jupiter.api.Test;
@@ -59,15 +62,16 @@ class IssuingCaStartupIT {
     }
 
     @Test
-    void refusesToStartWhenNothingIsConfigured(CapturedOutput output) {
+    void refusesToStartWhenTheIssuingCaIsNotConfigured(CapturedOutput output) {
         assertThatThrownBy(() -> start()).isInstanceOf(RuntimeException.class);
         assertThat(output).contains("APPLICATION FAILED TO START").contains("civicmesh.trust-ca.issuing-ca");
     }
 
+    /** Starts the real application on a random port, with a real database plus the given arguments. */
     private static ConfigurableApplicationContext start(String... arguments) {
-        String[] all = new String[arguments.length + 1];
-        all[0] = "--server.port=0";
-        System.arraycopy(arguments, 0, all, 1, arguments.length);
-        return new SpringApplicationBuilder(TrustCaApplication.class).run(all);
+        List<String> all = new ArrayList<>(List.of("--server.port=0"));
+        all.addAll(List.of(TestDatabase.arguments()));
+        all.addAll(List.of(arguments));
+        return new SpringApplicationBuilder(TrustCaApplication.class).run(all.toArray(String[]::new));
     }
 }

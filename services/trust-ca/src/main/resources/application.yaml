@@ -6,6 +6,26 @@ spring:
     # in-memory user and prints its generated password to the log.
     exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
 
+  # Own database and role (ADR-0003), created by infra/compose from CIVICMESH_DATABASES in .env.
+  # The address is not a secret and has a local default; the password only comes from the environment (rule 6).
+  datasource:
+    url: ${TRUST_CA_DB_URL:jdbc:postgresql://localhost:5432/trustca}
+    username: ${TRUST_CA_DB_USERNAME:trustca}
+    password: ${TRUST_CA_DB_PASSWORD:}
+
+  # ADR-0010: Flyway owns the schema (src/main/resources/db/migration); Hibernate only checks that the entities match.
+  flyway:
+    enabled: true
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    # No database session held open while rendering web responses: lazy loading cannot fire outside a transaction.
+    open-in-view: false
+    properties:
+      hibernate:
+        # Instants are written and read in UTC regardless of the JVM or server time zone.
+        jdbc.time_zone: UTC
+
 civicmesh:
   trust-ca:
     issuing-ca:
