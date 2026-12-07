@@ -33,6 +33,12 @@
     <properties>
         <java.version>25</java.version>
 
+        <!--
+            `./mvnw -pl services/x -am spring-boot:run` runs the goal in every selected module, including this POM and
+            the libraries, which have no main class. Skip it everywhere by default; runnable services set it to false.
+        -->
+        <spring-boot.run.skip>true</spring-boot.run.skip>
+
         <!-- Versions not managed by the Spring Boot parent -->
         <bouncycastle.version>1.87</bouncycastle.version>
         <picocli.version>4.7.7</picocli.version>

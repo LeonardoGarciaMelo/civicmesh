@@ -6,6 +6,15 @@ spring:
     # in-memory user and prints its generated password to the log.
     exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
 
+civicmesh:
+  trust-ca:
+    issuing-ca:
+      # Produced by the issuing CA key ceremony (tools/ca-cli/README.md). Both values come from the environment:
+      # the keystore lives outside the repository and the passphrase is a secret (rule 6). No defaults on purpose —
+      # without them the service refuses to start.
+      keystore: ${TRUST_CA_ISSUING_KEYSTORE:}
+      passphrase: ${TRUST_CA_ISSUING_PASSPHRASE:}
+
 management:
   endpoints:
     web:

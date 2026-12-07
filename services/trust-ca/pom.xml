@@ -15,10 +15,19 @@
     <name>CivicMesh :: services :: trust-ca</name>
     <description>Certificate authority: agency onboarding, certificate issuance and revocation.</description>
 
+    <properties>
+        <!-- A runnable service: re-enable `spring-boot:run`, skipped by default in the parent POM. -->
+        <spring-boot.run.skip>false</spring-boot.run.skip>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>org.civicmesh</groupId>
             <artifactId>problem-details</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.civicmesh</groupId>
+            <artifactId>pki</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

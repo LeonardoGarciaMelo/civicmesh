@@ -99,7 +99,10 @@ pinned version and verifies its checksum.
 cp .env.example .env          # then edit the passwords
 docker compose --env-file .env -f infra/compose/compose.yaml up -d
 
-# Run the trust CA (only health is public: http://localhost:8080/actuator/health)
+# Run the trust CA (only health is public: http://localhost:8080/actuator/health).
+# It needs an issuing CA: run the key ceremony in tools/ca-cli/README.md once, then set
+# TRUST_CA_ISSUING_KEYSTORE and TRUST_CA_ISSUING_PASSPHRASE in .env.
+set -a && source .env && set +a   # export the variables of .env into this shell
 ./mvnw -pl services/trust-ca -am spring-boot:run
 ```
 
