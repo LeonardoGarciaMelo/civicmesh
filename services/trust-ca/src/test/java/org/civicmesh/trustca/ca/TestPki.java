@@ -3,6 +3,7 @@ package org.civicmesh.trustca.ca;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
+import java.math.BigInteger;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -61,12 +62,18 @@ public final class TestPki {
      * produce this, so it is built directly with BouncyCastle.
      */
     public X509Certificate endEntitySignedByRoot(KeyPair subjectKeys) {
+        return endEntitySignedByRoot(
+                subjectKeys, SerialNumbers.random(RANDOM), root.getNotBefore().toInstant());
+    }
+
+    /** As above, with a chosen serial number and start of validity (valid for one day). */
+    public X509Certificate endEntitySignedByRoot(KeyPair subjectKeys, BigInteger serial, Instant notBefore) {
         try {
             var builder = new JcaX509v3CertificateBuilder(
                             root,
-                            SerialNumbers.random(RANDOM),
-                            root.getNotBefore(),
-                            Date.from(root.getNotBefore().toInstant().plus(Duration.ofDays(1))),
+                            serial,
+                            Date.from(notBefore),
+                            Date.from(notBefore.plus(Duration.ofDays(1))),
                             new X500Principal("CN=Not An Issuing CA"),
                             subjectKeys.getPublic())
                     .addExtension(Extension.basicConstraints, true, new BasicConstraints(false))

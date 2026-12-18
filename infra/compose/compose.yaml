@@ -10,7 +10,7 @@ services:
   postgres:
     # Pinned major.minor. 18.x rather than the brand-new 19.0: tooling such as Flyway lags behind new majors.
     image: postgres:18.7-alpine
-    restart: unless-stopped
+    restart: no
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
