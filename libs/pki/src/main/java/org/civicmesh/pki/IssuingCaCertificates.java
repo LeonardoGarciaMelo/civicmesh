@@ -10,16 +10,9 @@ import java.security.cert.X509Certificate;
 import java.time.Instant;
 import java.time.Period;
 import java.util.Date;
-import org.bouncycastle.asn1.ASN1OctetString;
 import org.bouncycastle.asn1.x500.X500Name;
-import org.bouncycastle.asn1.x509.AuthorityKeyIdentifier;
 import org.bouncycastle.asn1.x509.BasicConstraints;
-import org.bouncycastle.asn1.x509.CRLDistPoint;
-import org.bouncycastle.asn1.x509.DistributionPoint;
-import org.bouncycastle.asn1.x509.DistributionPointName;
 import org.bouncycastle.asn1.x509.Extension;
-import org.bouncycastle.asn1.x509.GeneralName;
-import org.bouncycastle.asn1.x509.GeneralNames;
 import org.bouncycastle.asn1.x509.KeyUsage;
 import org.bouncycastle.cert.X509v3CertificateBuilder;
 import org.bouncycastle.cert.jcajce.JcaX509CertificateHolder;
@@ -85,8 +78,10 @@ public final class IssuingCaCertificates {
                             Extension.subjectKeyIdentifier,
                             false,
                             new JcaX509ExtensionUtils().createSubjectKeyIdentifier(issuingPublicKey))
-                    .addExtension(Extension.authorityKeyIdentifier, false, authorityKeyIdentifier(root))
-                    .addExtension(Extension.cRLDistributionPoints, false, crlDistributionPoint(rootCrlUrl));
+                    .addExtension(
+                            Extension.authorityKeyIdentifier, false, ProfileExtensions.authorityKeyIdentifier(root))
+                    .addExtension(
+                            Extension.cRLDistributionPoints, false, ProfileExtensions.crlDistributionPoint(rootCrlUrl));
 
             return CertificateSigning.signAndVerify(builder, rootPrivateKey, root.getPublicKey(), random);
         } catch (GeneralSecurityException | OperatorCreationException | IOException e) {
@@ -123,24 +118,5 @@ public final class IssuingCaCertificates {
                     "The root CA expires on " + root.getNotAfter().toInstant() + ", before the issuing CA would ("
                             + validity.notAfter() + "). Create a new root generation.");
         }
-    }
-
-    /** RFC 5280 §4.2.1.1: the key identifier MUST be the issuer's subject key identifier. */
-    private static AuthorityKeyIdentifier authorityKeyIdentifier(X509Certificate issuer) {
-        byte[] subjectKeyIdentifier = issuer.getExtensionValue(Extension.subjectKeyIdentifier.getId());
-        if (subjectKeyIdentifier == null) {
-            throw new IllegalArgumentException("The issuer certificate has no subject key identifier.");
-        }
-        byte[] keyIdentifier = ASN1OctetString.getInstance(
-                        ASN1OctetString.getInstance(subjectKeyIdentifier).getOctets())
-                .getOctets();
-        return new AuthorityKeyIdentifier(keyIdentifier);
-    }
-
-    private static CRLDistPoint crlDistributionPoint(URI url) {
-        GeneralName location = new GeneralName(GeneralName.uniformResourceIdentifier, url.toString());
-        DistributionPoint point =
-                new DistributionPoint(new DistributionPointName(new GeneralNames(location)), null, null);
-        return new CRLDistPoint(new DistributionPoint[] {point});
     }
 }

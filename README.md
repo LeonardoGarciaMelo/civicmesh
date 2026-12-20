@@ -24,17 +24,29 @@ address on 3 March, to renew your driving licence"*.
 
 ## What it will do
 
-- **Trust** — its own certificate authority (offline root + issuing CA), agency onboarding via CSR,
-  short-lived certificates, revocation via CRL and OCSP.
-- **Identity** — an OpenID Connect provider with PKCE, TOTP MFA, levels of assurance and step-up.
+- **Trust** — a certificate authority (offline root + issuing CA) with keys held in HSM tokens through PKCS #11,
+  agency onboarding and renewal over EST (RFC 7030), short-lived certificates, revocation via CRL and OCSP.
+- **Identity** — Keycloak as the OpenID Connect provider, civil servants from an LDAP directory, TOTP MFA,
+  levels of assurance and step-up.
 - **Secure bus** — a security server in front of each agency: mTLS, signed messages (JWS), timestamps
   and audit on both sides.
 - **Transparency** — a Merkle-tree audit log, and a dashboard where citizens see who accessed their data and why.
-- **Authorization** — RBAC, ABAC, ReBAC (OpenFGA), consent, segregation of duties and audited emergency access.
+- **Authorization** — OPA and OpenFGA: RBAC, ABAC, ReBAC, consent, segregation of duties and audited emergency access.
 - **Events** — Kafka, RabbitMQ with DLQ, Transactional Outbox, idempotent consumers, Sagas, Event Sourcing and CQRS.
 - **Documents** — PDF signatures verifiable offline.
 
 The full specification is in [docs/SPEC.md](docs/SPEC.md).
+
+## Standards and off-the-shelf tools first
+
+CivicMesh uses what a real organisation would use: RFC protocols (EST, OCSP, OpenID Connect), Keycloak, OPA,
+PKCS #11 HSMs. One component is deliberately built instead of bought:
+
+> **Why build a certificate authority?** A real deployment would run **EJBCA**, the open-source CA widely used by
+> governments. CivicMesh builds its own, *trust-ca*, to understand public key infrastructure from the inside — and
+> keeps it replaceable: it speaks only standard protocols (EST, CRL, OCSP), keeps its keys behind PKCS #11 like an
+> HSM-backed product, and is verified against OpenSSL. Phase 8 swaps it for EJBCA to prove it.
+> See [ADR-0012](docs/adr/0012-build-vs-buy-certificate-authority.md).
 
 ## Target architecture
 

@@ -15,7 +15,10 @@ Format: a lightweight [MADR](https://adr.github.io/madr/). Copy [template.md](te
 | [0004](0004-fictional-country-and-agencies.md) | Fictional country and agencies | Accepted |
 | [0005](0005-rfc-9457-errors-on-spring-problem-detail.md) | RFC 9457 errors on Spring's native ProblemDetail | Accepted |
 | [0006](0006-deny-by-default-security-baseline.md) | Deny-by-default security baseline | Accepted |
-| [0007](0007-pki-hierarchy-and-certificate-profile.md) | PKI hierarchy and certificate profile | Accepted |
-| [0008](0008-agency-onboarding-and-operator-authentication.md) | Agency onboarding and operator authentication | Accepted |
+| [0007](0007-pki-hierarchy-and-certificate-profile.md) | PKI hierarchy and certificate profile | Accepted (key storage superseded by 0013) |
+| [0008](0008-agency-onboarding-and-operator-authentication.md) | Agency onboarding and operator authentication | Accepted (endpoints superseded by 0011) |
 | [0009](0009-issuing-ca-key-ceremony.md) | Issuing CA key ceremony | Accepted |
 | [0010](0010-persistence-with-jpa-and-flyway.md) | Persistence with JPA/Hibernate and Flyway | Accepted |
+| [0011](0011-certificate-enrollment-with-est.md) | Certificate enrollment with EST (RFC 7030) | Accepted |
+| [0012](0012-build-vs-buy-certificate-authority.md) | Build vs buy: the certificate authority | Accepted |
+| [0013](0013-ca-keys-in-pkcs11-tokens.md) | CA private keys in PKCS #11 tokens (SoftHSM2 in development) | Accepted |

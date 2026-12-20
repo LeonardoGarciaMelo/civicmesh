@@ -1,6 +1,6 @@
 # 0007. PKI hierarchy and certificate profile
 
-- **Status:** Accepted
+- **Status:** Accepted — "Key storage" superseded by [ADR-0013](0013-ca-keys-in-pkcs11-tokens.md) (PKCS #11)
 - **Date:** 2026-12-01
 
 ## Context

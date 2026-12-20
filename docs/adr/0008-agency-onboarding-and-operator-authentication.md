@@ -1,6 +1,6 @@
 # 0008. Agency onboarding and operator authentication
 
-- **Status:** Accepted
+- **Status:** Accepted — endpoint design superseded by [ADR-0011](0011-certificate-enrollment-with-est.md) (EST)
 - **Date:** 2026-12-01
 
 ## Context

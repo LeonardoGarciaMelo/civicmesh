@@ -6,19 +6,27 @@ built only from public standards and documentation. It is not affiliated with an
 
 It is a learning and portfolio project. Every name, organization and dataset in it is fictional.
 
+**Guiding principle — mirror industry practice.** CivicMesh uses the standards and off-the-shelf tools a real
+organisation would use (RFC protocols, Keycloak, OPA, HSMs through PKCS #11, ...). Where it deliberately builds
+something a real deployment would buy, it says so and keeps the component replaceable (see ADR-0012).
+
 ## 1. Capabilities
 
 ### 1.1 Trust — public key infrastructure
-- Own certificate authority: an **offline root CA** and an **issuing CA**.
-- Agency onboarding through **CSR** (certificate signing request).
+- Own certificate authority, **trust-ca**: an **offline root CA** and an **issuing CA**. Built as a learning
+  instrument; a real deployment would run EJBCA, and trust-ca stays replaceable by it (ADR-0012).
+- CA private keys held in **HSM tokens through PKCS #11** — SoftHSM2 in development (ADR-0013).
+- Agency onboarding and renewal through **EST** (RFC 7030) with **CSRs** (ADR-0011).
 - **Short-lived certificates** with automatic renewal.
 - Revocation published through **CRL** and **OCSP**.
 
 ### 1.2 Citizen digital identity
-- **OpenID Connect** provider with **PKCE**.
+- **Keycloak** as the OpenID Connect provider — not a home-grown one — with **PKCE** for the portals.
+- Civil servants come from an **LDAP directory** (OpenLDAP) federated into Keycloak, as in real administrations.
 - **MFA** with TOTP.
-- Levels of assurance: `LOW`, `SUBSTANTIAL`, `HIGH`.
+- Levels of assurance: `LOW`, `SUBSTANTIAL`, `HIGH`, carried as OIDC `acr` values.
 - **Step-up authentication** when an operation requires a higher level.
+- Services are OAuth 2.0 resource servers and clients (Spring Security).
 
 ### 1.3 Secure inter-agency bus
 - A **security server** in front of each agency.
@@ -27,7 +35,8 @@ It is a learning and portfolio project. Every name, organization and dataset in 
 - Audit log written on **both sides** of every exchange.
 
 ### 1.4 Immutable audit and transparency
-- Append-only audit log backed by a **Merkle tree**.
+- Append-only audit log backed by a **Merkle tree**. Whether to build it or use an established transparency-log
+  implementation (such as Tessera, the successor of Trillian behind Certificate Transparency) is decided in phase 3.
 - A citizen dashboard showing **who accessed their data and why**.
 
 ### 1.5 Authorization
@@ -37,7 +46,8 @@ It is a learning and portfolio project. Every name, organization and dataset in 
 - Citizen **consent**.
 - **Segregation of duties**.
 - Audited **emergency access** (break-glass).
-- All decisions are made by a **central policy service**.
+- All decisions are made by a **central policy service** that orchestrates **OPA** (Open Policy Agent, for RBAC and
+  ABAC policies written in Rego) and **OpenFGA** (for relationships), rather than a home-grown policy engine.
 
 ### 1.6 Events and queues
 - **Kafka** for domain events (e.g. "citizen changed address" reaches every agency).
@@ -72,10 +82,13 @@ It is a learning and portfolio project. Every name, organization and dataset in 
 | Framework | Spring Boot 4.2, Spring Security |
 | Build | Maven multi-module (monorepo) |
 | Crypto | BouncyCastle, Nimbus JOSE + JWT |
+| Key protection | PKCS #11 — SoftHSM2 in development and CI, a hardware or cloud HSM in production |
+| Certificate enrollment | EST (RFC 7030) |
+| Identity | Keycloak (OpenID Connect), OpenLDAP |
 | Persistence | PostgreSQL (**one database per service**), Flyway |
 | Messaging | Kafka, RabbitMQ |
 | Cache | Redis |
-| Relationship authorization | OpenFGA |
+| Authorization | OPA (RBAC/ABAC), OpenFGA (ReBAC) |
 | Resilience | Resilience4j |
 | Front-end | TypeScript, React, Vite |
 | Tests | JUnit 5, Testcontainers, Pact, k6 |
@@ -100,11 +113,11 @@ It is a learning and portfolio project. Every name, organization and dataset in 
 | # | Phase | Scope |
 |---|---|---|
 | 0 | Foundation | Monorepo, CI, Docker Compose, ADRs, README |
-| 1 | Trust | CA, onboarding, mTLS between two agencies, revocation |
-| 2 | Identity | OIDC, MFA, levels of assurance, step-up |
+| 1 | Trust | CA with HSM-held keys, EST onboarding, mTLS between two agencies, revocation |
+| 2 | Identity | Keycloak + OpenLDAP, OIDC, MFA, levels of assurance, step-up |
 | 3 | Bus | Signed messages, audit, Merkle log, token exchange |
-| 4 | Authorization | RBAC, ABAC, ReBAC, consent, emergency access |
+| 4 | Authorization | OPA + OpenFGA: RBAC, ABAC, ReBAC, consent, emergency access |
 | 5 | Events | Kafka, Outbox, queues with DLQ, transparency dashboard |
 | 6 | Full service | "Open a company" with Saga and Event Sourcing |
 | 7 | Documents | PDF signing and timestamping |
-| 8 | Production | Kubernetes, GitOps, observability, SLOs, load, chaos, supply chain |
+| 8 | Production | Kubernetes, GitOps, observability, SLOs, load, chaos, supply chain, trust-ca replaced by EJBCA |

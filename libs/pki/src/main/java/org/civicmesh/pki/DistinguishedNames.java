@@ -15,8 +15,19 @@ public final class DistinguishedNames {
     public static final String ORGANIZATION = "CivicMesh";
     public static final String ROOT_CA_UNIT = "Root CA";
     public static final String ISSUING_CA_UNIT = "Issuing CA";
+    public static final String AGENCIES_UNIT = "Agencies";
+    public static final String OPERATORS_UNIT = "Operators";
 
     private DistinguishedNames() {}
+
+    /** @param agencyCode the registered agency code, e.g. {@code traffic-department} */
+    public static X500Name agency(String agencyCode) {
+        return build(AGENCIES_UNIT, agencyCode);
+    }
+
+    public static X500Name operator(String operatorName) {
+        return build(OPERATORS_UNIT, operatorName);
+    }
 
     public static X500Name rootCa(String commonName) {
         return build(ROOT_CA_UNIT, commonName);
