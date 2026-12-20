@@ -97,8 +97,9 @@ docs/SPEC.md            product specification
 
 ## Getting started
 
-**Requirements:** Java 25 and Docker. Maven is *not* required — the wrapper (`./mvnw`) downloads the
-pinned version and verifies its checksum.
+**Requirements:** Java 25, Docker, and SoftHSM2 — the development stand-in for the HSM that holds the CA keys
+(`sudo pacman -S softhsm` or `sudo apt install softhsm2`). Maven is *not* required — the wrapper (`./mvnw`)
+downloads the pinned version and verifies its checksum.
 
 ```bash
 # Build and run all tests (unit + integration), formatting and dependency checks

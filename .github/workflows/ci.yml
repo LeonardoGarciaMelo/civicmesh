@@ -31,6 +31,14 @@ jobs:
           java-version: "25"
           cache: maven
 
+      # CA keys live in PKCS #11 tokens; tests use SoftHSM2 as the HSM (ADR-0013).
+      - name: Install SoftHSM2
+        run: |
+          sudo apt-get update --quiet
+          sudo apt-get install --yes --no-install-recommends softhsm2 libsofthsm2
+          test -f /usr/lib/softhsm/libsofthsm2.so
+          softhsm2-util --version
+
       # verify = compile + unit tests (Surefire) + integration tests (Failsafe) + Enforcer + Spotless check.
       - name: Build
         run: ./mvnw --batch-mode --no-transfer-progress verify

@@ -20,8 +20,9 @@
 
     <dependencies>
         <!--
-            BouncyCastle is used only to BUILD certificate structures (ASN.1 / X.509).
-            Keys and signatures use the JDK's own providers (SunEC), so no security provider is registered.
+            BouncyCastle is used only to BUILD certificate structures (ASN.1 / X.509) — it is never registered as a
+            security provider. Keys and signatures use the JDK's own providers: SunEC for software keys, SunPKCS11 for
+            keys held in an HSM token (Pkcs11Token, ADR-0013).
         -->
         <dependency>
             <groupId>org.bouncycastle</groupId>
@@ -43,4 +44,23 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <!--
+                    Integration tests use real SoftHSM2 tokens. SoftHSM2 reads SOFTHSM2_CONF from the environment, which
+                    a running JVM cannot set for itself, so the test JVM is started with it; the file is written by the
+                    SoftHsm test helper.
+                -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <configuration>
+                    <environmentVariables>
+                        <SOFTHSM2_CONF>${project.build.directory}/softhsm/softhsm2.conf</SOFTHSM2_CONF>
+                    </environmentVariables>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
 </project>
