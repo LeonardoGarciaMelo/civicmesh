@@ -21,8 +21,8 @@ final class CliRunner {
     int run(Map<String, String> environment, Instant now, String... args) {
         out.getBuffer().setLength(0);
         err.getBuffer().setLength(0);
-        var context = new CliContext(
-                new Passphrases(environment, () -> null), Clock.fixed(now, ZoneOffset.UTC), new SecureRandom());
+        var context =
+                new CliContext(new Pins(environment, () -> null), Clock.fixed(now, ZoneOffset.UTC), new SecureRandom());
         CommandLine commandLine = CaCli.commandLine(context);
         commandLine.setOut(new PrintWriter(out, true));
         commandLine.setErr(new PrintWriter(err, true));

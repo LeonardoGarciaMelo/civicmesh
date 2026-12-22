@@ -38,6 +38,12 @@
         </dependency>
 
         <dependency>
+            <groupId>org.civicmesh</groupId>
+            <artifactId>pki</artifactId>
+            <type>test-jar</type>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
             <scope>test</scope>
@@ -61,6 +67,16 @@
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
                     <mainClass>${main.class}</mainClass>
+                </configuration>
+            </plugin>
+            <plugin>
+                <!-- Tests run the ceremony against real SoftHSM2 tokens; see the SoftHsm test helper in libs/pki. -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <configuration>
+                    <environmentVariables>
+                        <SOFTHSM2_CONF>${project.build.directory}/softhsm/softhsm2.conf</SOFTHSM2_CONF>
+                    </environmentVariables>
                 </configuration>
             </plugin>
         </plugins>

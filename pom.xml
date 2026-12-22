@@ -59,6 +59,13 @@
                 <artifactId>pki</artifactId>
                 <version>${project.version}</version>
             </dependency>
+            <dependency>
+                <groupId>org.civicmesh</groupId>
+                <artifactId>pki</artifactId>
+                <version>${project.version}</version>
+                <type>test-jar</type>
+                <scope>test</scope>
+            </dependency>
 
             <!-- Third-party libraries -->
             <dependency>

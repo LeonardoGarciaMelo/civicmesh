@@ -2,19 +2,18 @@ package org.civicmesh.cacli;
 
 import java.io.PrintWriter;
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.KeyStore;
 import java.security.PublicKey;
 import java.security.cert.X509Certificate;
-import java.util.List;
 import java.util.concurrent.Callable;
 import org.civicmesh.pki.CertificateEncoding;
 import org.civicmesh.pki.CertificateRequests;
 import org.civicmesh.pki.InvalidCertificateRequestException;
 import org.civicmesh.pki.IssuingCaCertificates;
-import org.jspecify.annotations.Nullable;
+import org.civicmesh.pki.Pkcs11Token;
 import picocli.CommandLine.Command;
+import picocli.CommandLine.Mixin;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Spec;
@@ -37,8 +36,8 @@ class IssuingSignCommand implements Callable<Integer> {
     @Spec
     private CommandSpec spec;
 
-    @Option(names = "--root-keystore", required = true, description = "The root CA keystore (root-ca.p12).")
-    private Path rootKeystore;
+    @Mixin
+    private TokenOptions tokenOptions;
 
     @Option(names = "--csr", required = true, description = "The request created by 'issuing-request'.")
     private Path requestFile;
@@ -61,12 +60,6 @@ class IssuingSignCommand implements Callable<Integer> {
             description = "URL of the root CRL, written into the certificate (default: ${DEFAULT-VALUE}).")
     private URI rootCrlUrl;
 
-    @Option(
-            names = "--passphrase-env",
-            paramLabel = "VARIABLE",
-            description = "Read the root keystore passphrase from this environment variable instead of prompting.")
-    private @Nullable String passphraseEnvironmentVariable;
-
     private final CliContext context;
 
     IssuingSignCommand(CliContext context) {
@@ -75,9 +68,10 @@ class IssuingSignCommand implements Callable<Integer> {
 
     @Override
     public Integer call() throws Exception {
-        Path outDir = certificateFile.toAbsolutePath().getParent();
-        SecureFiles.requireOutsideGitWorkingTree(outDir);
-        SecureFiles.requireAbsent(List.of(certificateFile));
+        if (commonName.isBlank()) {
+            throw new CliException("--common-name must not be blank.");
+        }
+        OutputFiles.prepare(certificateFile);
         if (!"http".equals(rootCrlUrl.getScheme())) {
             // RFC 5280 §4.2.1.13 practice: CRLs are signed, so HTTP is safe — and HTTPS would make checking a
             // certificate depend on validating another certificate first.
@@ -93,13 +87,10 @@ class IssuingSignCommand implements Callable<Integer> {
             throw new CliException("Rejected request " + requestFile + ": " + e.getMessage());
         }
 
-        char[] passphrase = context.passphrases().existingPassphrase(passphraseEnvironmentVariable, "root CA keystore");
-        KeyStore.PrivateKeyEntry root;
-        try {
-            root = Keystores.readSingleKey(rootKeystore, passphrase);
-        } finally {
-            Passphrases.wipe(passphrase);
-        }
+        Pkcs11Token token = tokenOptions.open(context.pins(), "root CA");
+        KeyStore.PrivateKeyEntry root = token.find(InitRootCommand.KEY_ALIAS)
+                .orElseThrow(() -> new CliException("The token in slot " + token.slot()
+                        + " holds no root CA. Is this the root token, and was 'ca-cli init-root' run?"));
 
         X509Certificate rootCertificate = (X509Certificate) root.getCertificate();
         X509Certificate issuing;
@@ -116,8 +107,7 @@ class IssuingSignCommand implements Callable<Integer> {
             throw new CliException(e.getMessage());
         }
 
-        SecureFiles.writePublic(
-                certificateFile, CertificateEncoding.toPem(issuing).getBytes(StandardCharsets.US_ASCII));
+        OutputFiles.write(certificateFile, CertificateEncoding.toPem(issuing));
 
         PrintWriter out = spec.commandLine().getOut();
         out.println("Issuing CA certificate signed.");
