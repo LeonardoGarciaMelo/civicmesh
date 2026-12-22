@@ -7,6 +7,7 @@ import java.security.KeyPair;
 import java.security.cert.X509Certificate;
 import java.util.List;
 import java.util.concurrent.Callable;
+import org.civicmesh.pki.CaKeyAliases;
 import org.civicmesh.pki.CertificateEncoding;
 import org.civicmesh.pki.Pkcs11Token;
 import org.civicmesh.pki.RootCaCertificates;
@@ -27,8 +28,6 @@ import picocli.CommandLine.Spec;
         mixinStandardHelpOptions = true,
         description = "Create the root CA key and self-signed certificate (offline machine, root token).")
 class InitRootCommand implements Callable<Integer> {
-
-    static final String KEY_ALIAS = "root-ca";
 
     @Spec
     private CommandSpec spec;
@@ -62,14 +61,14 @@ class InitRootCommand implements Callable<Integer> {
         }
         OutputFiles.prepare(certificateFile);
         Pkcs11Token token = tokenOptions.open(context.pins(), "root CA");
-        if (token.find(KEY_ALIAS).isPresent()) {
+        if (token.find(CaKeyAliases.ROOT_CA).isPresent()) {
             throw new CliException("The token already holds a root CA; refusing to create another one in it.");
         }
 
         KeyPair keyPair = token.generateKeyPair(RootCaCertificates.KEY_CURVE);
         X509Certificate certificate =
                 RootCaCertificates.selfSign(keyPair, commonName, context.clock().instant(), context.random());
-        token.store(KEY_ALIAS, keyPair.getPrivate(), List.of(certificate));
+        token.store(CaKeyAliases.ROOT_CA, keyPair.getPrivate(), List.of(certificate));
         OutputFiles.write(certificateFile, CertificateEncoding.toPem(certificate));
 
         PrintWriter out = spec.commandLine().getOut();

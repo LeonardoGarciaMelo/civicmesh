@@ -1,6 +1,6 @@
 # 0009. Issuing CA key ceremony
 
-- **Status:** Accepted
+- **Status:** Accepted — keystore files replaced by HSM tokens in [ADR-0013](0013-ca-keys-in-pkcs11-tokens.md)
 - **Date:** 2026-12-05
 
 ## Context

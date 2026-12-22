@@ -24,33 +24,41 @@ refuses to write inside a git working tree, to overwrite files, and to create a 
 
 ## A complete ceremony, simulated on one machine
 
-Run from the repository root.
+Run from the repository root, in one terminal.
+
+**1. Once per HSM:** create the two tokens, choosing their PINs.
 
 ```bash
-./mvnw -pl tools/ca-cli -am package -DskipTests
-alias ca-cli='java -jar tools/ca-cli/target/ca-cli-0.1.0-SNAPSHOT.jar'
-
-# Once per HSM: create the two tokens. Each command prints the slot number to use below.
 infra/hsm/create-token.sh civicmesh-root    ~/.civicmesh/hsm/root
 infra/hsm/create-token.sh civicmesh-issuing ~/.civicmesh/hsm/issuing
-ROOT_SLOT=...        # printed by the first command
-ISSUING_SLOT=...     # printed by the second command
+```
 
-# SOFTHSM2_CONF selects the device, as plugging in a different HSM would.
-root_hsm()    { export SOFTHSM2_CONF=~/.civicmesh/hsm/root/softhsm2.conf; }
-issuing_hsm() { export SOFTHSM2_CONF=~/.civicmesh/hsm/issuing/softhsm2.conf; }
+**2. Prepare the terminal.** `SOFTHSM2_CONF` selects the device, as plugging in a different HSM would; `use_hsm` sets it
+and reads the token's slot number from the device.
 
-# Root CA (once in the system's life)
-root_hsm;    ca-cli init-root       --slot $ROOT_SLOT    --out ~/.civicmesh/ca/root-ca.crt
+```bash
+./mvnw -q -pl tools/ca-cli -am package -DskipTests
+function ca-cli { java -jar tools/ca-cli/target/ca-cli-0.1.0-SNAPSHOT.jar "$@"; }
+function use_hsm {
+  export SOFTHSM2_CONF=~/.civicmesh/hsm/$1/softhsm2.conf
+  SLOT=$(softhsm2-util --show-slots | awk -v label="civicmesh-$1" '/^Slot [0-9]+/{s=$2} $1=="Label:" && $2==label{print s}')
+  if [ -z "$SLOT" ]; then echo "No token named civicmesh-$1: run step 1 for it."; return 1; fi
+  echo "Using the $1 token, slot $SLOT"
+}
+```
 
-# Issuing CA (yearly)
-issuing_hsm; ca-cli issuing-request --slot $ISSUING_SLOT --out ~/.civicmesh/ca/issuing-ca.csr
-root_hsm;    ca-cli issuing-sign    --slot $ROOT_SLOT    --csr ~/.civicmesh/ca/issuing-ca.csr \
-                                    --out ~/.civicmesh/ca/issuing-ca.crt
-issuing_hsm; ca-cli issuing-install --slot $ISSUING_SLOT --certificate ~/.civicmesh/ca/issuing-ca.crt \
-                                    --root-certificate ~/.civicmesh/ca/root-ca.crt
+**3. Root CA** (once in the life of the system).
 
-# Independent check: must print OK
+```bash
+use_hsm root && ca-cli init-root --slot $SLOT --out ~/.civicmesh/ca/root-ca.crt
+```
+
+**4. Issuing CA** (yearly). The last command is an independent check and must print `OK`.
+
+```bash
+use_hsm issuing && ca-cli issuing-request --slot $SLOT --out ~/.civicmesh/ca/issuing-ca.csr
+use_hsm root && ca-cli issuing-sign --slot $SLOT --csr ~/.civicmesh/ca/issuing-ca.csr --out ~/.civicmesh/ca/issuing-ca.crt
+use_hsm issuing && ca-cli issuing-install --slot $SLOT --certificate ~/.civicmesh/ca/issuing-ca.crt --root-certificate ~/.civicmesh/ca/root-ca.crt
 openssl verify -CAfile ~/.civicmesh/ca/root-ca.crt ~/.civicmesh/ca/issuing-ca.crt
 ```
 

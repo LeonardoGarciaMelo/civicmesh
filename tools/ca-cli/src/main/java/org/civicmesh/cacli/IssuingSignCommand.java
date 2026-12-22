@@ -7,6 +7,7 @@ import java.security.KeyStore;
 import java.security.PublicKey;
 import java.security.cert.X509Certificate;
 import java.util.concurrent.Callable;
+import org.civicmesh.pki.CaKeyAliases;
 import org.civicmesh.pki.CertificateEncoding;
 import org.civicmesh.pki.CertificateRequests;
 import org.civicmesh.pki.InvalidCertificateRequestException;
@@ -88,7 +89,7 @@ class IssuingSignCommand implements Callable<Integer> {
         }
 
         Pkcs11Token token = tokenOptions.open(context.pins(), "root CA");
-        KeyStore.PrivateKeyEntry root = token.find(InitRootCommand.KEY_ALIAS)
+        KeyStore.PrivateKeyEntry root = token.find(CaKeyAliases.ROOT_CA)
                 .orElseThrow(() -> new CliException("The token in slot " + token.slot()
                         + " holds no root CA. Is this the root token, and was 'ca-cli init-root' run?"));
 

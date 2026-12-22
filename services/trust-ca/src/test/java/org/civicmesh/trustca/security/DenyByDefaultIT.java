@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import org.civicmesh.trustca.TestDatabase;
-import org.civicmesh.trustca.TestIssuingCaKeystore;
+import org.civicmesh.trustca.TestIssuingCaToken;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -56,7 +56,7 @@ class DenyByDefaultIT {
     @DynamicPropertySource
     static void environment(DynamicPropertyRegistry registry) {
         TestDatabase.register(registry);
-        TestIssuingCaKeystore.register(registry);
+        TestIssuingCaToken.register(registry);
     }
 
     @Test

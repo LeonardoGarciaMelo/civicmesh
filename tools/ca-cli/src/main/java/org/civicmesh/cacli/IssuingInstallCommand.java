@@ -13,6 +13,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import org.civicmesh.pki.CaKeyAliases;
 import org.civicmesh.pki.CertificateEncoding;
 import org.civicmesh.pki.IssuingCaCertificates;
 import org.civicmesh.pki.Pkcs11Token;
@@ -61,7 +62,7 @@ class IssuingInstallCommand implements Callable<Integer> {
         X509Certificate root = PemFiles.readCertificate(rootCertificateFile);
 
         Pkcs11Token token = tokenOptions.open(context.pins(), "issuing CA");
-        KeyStore.PrivateKeyEntry entry = token.find(IssuingRequestCommand.KEY_ALIAS)
+        KeyStore.PrivateKeyEntry entry = token.find(CaKeyAliases.ISSUING_CA)
                 .orElseThrow(() -> new CliException("The token in slot " + token.slot()
                         + " holds no issuing CA key. Was 'ca-cli issuing-request' run on it?"));
 
@@ -78,7 +79,7 @@ class IssuingInstallCommand implements Callable<Integer> {
         validateChain(issuing, root);
 
         // Only the certificates are replaced; the private key stays where it was generated.
-        token.store(IssuingRequestCommand.KEY_ALIAS, entry.getPrivateKey(), List.of(issuing, root));
+        token.store(CaKeyAliases.ISSUING_CA, entry.getPrivateKey(), List.of(issuing, root));
 
         PrintWriter out = spec.commandLine().getOut();
         out.println("Issuing CA certificate chain installed in token slot " + token.slot() + ".");
