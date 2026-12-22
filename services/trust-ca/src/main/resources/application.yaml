@@ -29,11 +29,12 @@ spring:
 civicmesh:
   trust-ca:
     issuing-ca:
-      # Produced by the issuing CA key ceremony (tools/ca-cli/README.md). Both values come from the environment:
-      # the keystore lives outside the repository and the passphrase is a secret (rule 6). No defaults on purpose —
-      # without them the service refuses to start.
-      keystore: ${TRUST_CA_ISSUING_KEYSTORE:}
-      passphrase: ${TRUST_CA_ISSUING_PASSPHRASE:}
+      # The HSM token prepared by the issuing CA key ceremony (tools/ca-cli/README.md, ADR-0013). Slot and PIN come
+      # from the environment (rule 6) and have no defaults on purpose: without them the service refuses to start.
+      # A hardware HSM only needs its vendor's library here; SoftHSM2 also reads SOFTHSM2_CONF from the environment.
+      pkcs11-library: ${TRUST_CA_PKCS11_LIBRARY:/usr/lib/softhsm/libsofthsm2.so}
+      slot: ${TRUST_CA_HSM_SLOT:}
+      pin: ${TRUST_CA_HSM_PIN:}
 
 management:
   endpoints:

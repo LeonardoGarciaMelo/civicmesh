@@ -39,7 +39,7 @@ class SchemaIT {
     @DynamicPropertySource
     static void environment(DynamicPropertyRegistry registry) {
         TestDatabase.register(registry);
-        TestIssuingCaKeystore.register(registry);
+        TestIssuingCaToken.register(registry);
     }
 
     @Test

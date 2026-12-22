@@ -114,7 +114,7 @@ docker compose up -d          # from the repository root: reads .env automatical
 
 # Run the trust CA (only health is public: http://localhost:8080/actuator/health).
 # It needs the database above and an issuing CA: run the key ceremony in tools/ca-cli/README.md once, then
-# set TRUST_CA_ISSUING_KEYSTORE and TRUST_CA_ISSUING_PASSPHRASE in .env. Flyway creates the tables on startup.
+# set SOFTHSM2_CONF, TRUST_CA_HSM_SLOT and TRUST_CA_HSM_PIN in .env. Flyway creates the tables on startup.
 set -a && source .env && set +a   # export the variables of .env into this shell
 ./mvnw -pl services/trust-ca -am spring-boot:run
 ```

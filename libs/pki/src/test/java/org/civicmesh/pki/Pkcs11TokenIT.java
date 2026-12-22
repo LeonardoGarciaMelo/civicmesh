@@ -93,6 +93,26 @@ class Pkcs11TokenIT {
     }
 
     @Test
+    void replacingTheCertificateChainKeepsThePrivateKey() throws Exception {
+        // issuing-install does this. If the token entry were deleted and rewritten, the CA key would be lost forever.
+        long slot = SoftHsm.newToken();
+        Pkcs11Token token = Pkcs11Token.open(SoftHsm.LIBRARY, slot, SoftHsm.PIN.toCharArray());
+        KeyPair keys = token.generateKeyPair(EcCurve.P384);
+        token.store("ca", keys.getPrivate(), List.of(RootCaCertificates.selfSign(keys, "Placeholder", NOW, RANDOM)));
+        X509Certificate replacement = RootCaCertificates.selfSign(keys, "Final", NOW, RANDOM);
+
+        token.store("ca", token.find("ca").orElseThrow().getPrivateKey(), List.of(replacement));
+
+        KeyStore.PrivateKeyEntry entry = Pkcs11Token.open(SoftHsm.LIBRARY, slot, SoftHsm.PIN.toCharArray())
+                .find("ca")
+                .orElseThrow();
+        assertThat(entry.getCertificate()).isEqualTo(replacement);
+        // selfSign verifies its own signature, so this fails unless the key still works.
+        RootCaCertificates.selfSign(
+                new KeyPair(keys.getPublic(), entry.getPrivateKey()), "Signed after replacement", NOW, RANDOM);
+    }
+
+    @Test
     void anUnknownAliasIsAbsent() {
         Pkcs11Token token = Pkcs11Token.open(SoftHsm.LIBRARY, SoftHsm.newToken(), SoftHsm.PIN.toCharArray());
 

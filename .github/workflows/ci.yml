@@ -26,10 +26,23 @@ jobs:
           persist-credentials: false
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        id: java
         with:
           distribution: temurin
           java-version: "25"
           cache: maven
+
+      # setup-java's cache is all or nothing: any change to a pom.xml misses it, and downloading everything again gets
+      # rate-limited by Maven Central (HTTP 429). On a miss, start from the most recent earlier cache instead, so only
+      # new dependencies are downloaded. setup-java then saves the result under the new key.
+      # The path must be written exactly as setup-java writes it (absolute): it is part of the cache's identity.
+      - name: Restore the previous Maven cache
+        if: steps.java.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /home/runner/.m2/repository
+          key: no-exact-match
+          restore-keys: setup-java-Linux-x64-maven-
 
       # CA keys live in PKCS #11 tokens; tests use SoftHSM2 as the HSM (ADR-0013).
       - name: Install SoftHSM2

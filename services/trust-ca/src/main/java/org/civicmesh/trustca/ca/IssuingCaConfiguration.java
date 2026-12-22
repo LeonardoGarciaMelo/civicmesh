@@ -32,7 +32,7 @@ class IssuingCaConfiguration {
     IssuingCa issuingCa(IssuingCaProperties properties, Clock clock) {
         Instant now = clock.instant();
         IssuingCa issuingCa = IssuingCaLoader.load(
-                properties.keystore(), properties.passphrase().toCharArray(), now);
+                properties.pkcs11Library(), properties.slot(), properties.pin().toCharArray(), now);
 
         // Only public facts are logged: subject, serial, dates and the root fingerprint (rule 7).
         LOG.info(

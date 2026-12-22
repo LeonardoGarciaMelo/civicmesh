@@ -21,9 +21,9 @@ import org.civicmesh.pki.SerialNumbers;
 /**
  * Placeholder certificates for keys that are waiting to be certified.
  *
- * <p>A PKCS #12 keystore cannot hold a private key without a certificate. Until the root signs the real one, the
- * key is stored with this self-signed stand-in — the same thing {@code keytool -genkeypair} does. It is explicitly
- * <em>not</em> a CA, chains to nothing, and is replaced by {@code issuing-install}.
+ * <p>A Java keystore, PKCS #11 tokens included, cannot hold a private key without a certificate. Until the root signs
+ * the real one, the key is stored with this self-signed stand-in — the same thing {@code keytool -genkeypair} does. It
+ * is explicitly <em>not</em> a CA, chains to nothing, and is replaced by {@code issuing-install}.
  */
 final class PendingCertificates {
 

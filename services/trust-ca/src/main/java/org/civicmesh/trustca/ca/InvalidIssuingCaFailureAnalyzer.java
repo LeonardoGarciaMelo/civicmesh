@@ -12,7 +12,7 @@ import org.springframework.boot.diagnostics.FailureAnalysis;
 class InvalidIssuingCaFailureAnalyzer extends AbstractFailureAnalyzer<InvalidIssuingCaException> {
 
     static final String ACTION = """
-            Check TRUST_CA_ISSUING_KEYSTORE and TRUST_CA_ISSUING_PASSPHRASE in your environment (see .env.example).
+            Check TRUST_CA_HSM_SLOT, TRUST_CA_HSM_PIN and, for SoftHSM2, SOFTHSM2_CONF in your environment (see .env.example).
             If the issuing CA does not exist yet, or has expired, run the issuing CA key ceremony described in \
             tools/ca-cli/README.md (issuing-request, issuing-sign, issuing-install).""";
 

@@ -1,90 +1,72 @@
 # ca-cli — certificate authority tool for key ceremonies
 
-The only program that ever touches the **root CA private key**
-([ADR-0007](../../docs/adr/0007-pki-hierarchy-and-certificate-profile.md)), and the tool that prepares the issuing
-CA key on the trust-ca host without that key ever leaving it
-([ADR-0009](../../docs/adr/0009-issuing-ca-key-ceremony.md)). It runs during *key ceremonies*, not as a service.
+Creates the root CA and certifies the issuing CA
+([ADR-0009](../../docs/adr/0009-issuing-ca-key-ceremony.md)). Private keys are generated and used **inside HSM
+tokens** and can never be exported ([ADR-0013](../../docs/adr/0013-ca-keys-in-pkcs11-tokens.md)): the tool asks the
+token to sign, it never sees a key. It runs during *key ceremonies*, not as a service.
 
-## Build
-
-```bash
-./mvnw -pl tools/ca-cli -am package
-# → tools/ca-cli/target/ca-cli-0.1.0-SNAPSHOT.jar
-alias ca-cli='java -jar tools/ca-cli/target/ca-cli-0.1.0-SNAPSHOT.jar'
-```
-
-## Safeguards (all commands)
-
-- Passphrases are typed at a prompt (or, for automation, read from an environment variable named with
-  `--passphrase-env`) — never passed as arguments, which are visible to other users (`ps`) and saved in shell history.
-- New keystores need a passphrase of at least 16 characters and are encrypted with AES-256 under PBKDF2-HMAC-SHA256
-  × 600,000; files holding keys are `0600`, new directories `0700`.
-- Output is refused inside a git working tree, and existing files are never overwritten (except the issuing
-  keystore by `issuing-install`, atomically).
-- Errors print one line, without a stack trace, and exit with status `1`.
+In development the HSM is SoftHSM2. With real hardware, only `--pkcs11-library` and `--slot` change.
 
 ## Commands
 
-| Command | Machine | Purpose |
+| Command | Machine and token | Purpose |
 |---|---|---|
-| `init-root` | offline root machine | Create the root CA key and self-signed certificate |
-| `issuing-request` | trust-ca host | Step 1/3: create the issuing CA key and a CSR |
-| `issuing-sign` | offline root machine | Step 2/3: sign the issuing CA certificate with the root key |
-| `issuing-install` | trust-ca host | Step 3/3: install the signed chain into the issuing keystore |
+| `init-root` | offline machine, root token | Create the root CA key and self-signed certificate |
+| `issuing-request` | trust-ca host, issuing token | Step 1/3: create the issuing CA key and a CSR |
+| `issuing-sign` | offline machine, root token | Step 2/3: sign the issuing CA certificate |
+| `issuing-install` | trust-ca host, issuing token | Step 3/3: store the signed chain next to the key |
 
-Run `ca-cli <command> --help` for every option.
+Options shared by all: `--slot` (the token), `--pin-env VARIABLE` (automation; otherwise the PIN is prompted for) and
+`--pkcs11-library` (default: SoftHSM2). Run `ca-cli <command> --help` for the rest.
 
-### `init-root`
+PINs are never accepted as arguments, which other users can see (`ps`) and the shell saves in its history. The tool
+refuses to write inside a git working tree, to overwrite files, and to create a second CA in a token.
+
+## A complete ceremony, simulated on one machine
+
+Run from the repository root, in one terminal.
+
+**1. Once per HSM:** create the two tokens, choosing their PINs.
 
 ```bash
-ca-cli init-root --out-dir ~/civicmesh-ca/root
+infra/hsm/create-token.sh civicmesh-root    ~/.civicmesh/hsm/root
+infra/hsm/create-token.sh civicmesh-issuing ~/.civicmesh/hsm/issuing
 ```
 
-| File | Content | Where it goes |
-|---|---|---|
-| `root-ca.p12` | Root private key + certificate | Offline storage only |
-| `root-ca.crt` | Root certificate (PEM) | Every trust store — it is public |
-
-Options: `--common-name` (default `CivicMesh Root CA R1`; the `R1` suffix numbers root generations).
-
-### `issuing-request` → `issuing-sign` → `issuing-install`
+**2. Prepare the terminal.** `SOFTHSM2_CONF` selects the device, as plugging in a different HSM would; `use_hsm` sets it
+and reads the token's slot number from the device.
 
 ```bash
-# 1. trust-ca host: the key is generated here and never leaves
-ca-cli issuing-request --out-dir ~/civicmesh-ca/issuing
-#    → issuing-ca.p12 (key + placeholder certificate, stays)   issuing-ca.csr (public, travels)
-
-# 2. offline root machine: verify the CSR, sign with the root key
-ca-cli issuing-sign --root-keystore ~/civicmesh-ca/root/root-ca.p12 \
-                    --csr /media/usb/issuing-ca.csr --out /media/usb/issuing-ca.crt
-#    → issuing-ca.crt (public, travels back)
-
-# 3. trust-ca host: check and install the chain [issuing CA, root CA]
-ca-cli issuing-install --keystore ~/civicmesh-ca/issuing/issuing-ca.p12 \
-                       --certificate /media/usb/issuing-ca.crt --root-certificate /media/usb/root-ca.crt
+./mvnw -q -pl tools/ca-cli -am package -DskipTests
+function ca-cli { java -jar tools/ca-cli/target/ca-cli-0.1.0-SNAPSHOT.jar "$@"; }
+function use_hsm {
+  export SOFTHSM2_CONF=~/.civicmesh/hsm/$1/softhsm2.conf
+  SLOT=$(softhsm2-util --show-slots | awk -v label="civicmesh-$1" '/^Slot [0-9]+/{s=$2} $1=="Label:" && $2==label{print s}')
+  if [ -z "$SLOT" ]; then echo "No token named civicmesh-$1: run step 1 for it."; return 1; fi
+  echo "Using the $1 token, slot $SLOT"
+}
 ```
 
-`issuing-sign` options: `--common-name` (default `CivicMesh Issuing CA 1`) and `--root-crl-url` (default
-`http://pki.civicmesh.test/crl/root-ca.crl`; must be `http://`, see ADR-0009).
+**3. Root CA** (once in the life of the system).
 
-`issuing-install` refuses a certificate that certifies a different key, is not an issuing CA, has expired, or does
-not validate against the given root.
+```bash
+use_hsm root && ca-cli init-root --slot $SLOT --out ~/.civicmesh/ca/root-ca.crt
+```
 
-## Key ceremony checklist
+**4. Issuing CA** (yearly). The last command is an independent check and must print `OK`.
 
-In a real deployment the root key lives on an air-gapped machine and ceremonies have witnesses. For CivicMesh, a
-local simulation of the same steps:
+```bash
+use_hsm issuing && ca-cli issuing-request --slot $SLOT --out ~/.civicmesh/ca/issuing-ca.csr
+use_hsm root && ca-cli issuing-sign --slot $SLOT --csr ~/.civicmesh/ca/issuing-ca.csr --out ~/.civicmesh/ca/issuing-ca.crt
+use_hsm issuing && ca-cli issuing-install --slot $SLOT --certificate ~/.civicmesh/ca/issuing-ca.crt --root-certificate ~/.civicmesh/ca/root-ca.crt
+openssl verify -CAfile ~/.civicmesh/ca/root-ca.crt ~/.civicmesh/ca/issuing-ca.crt
+```
 
-1. Build the jar from a clean, reviewed commit.
-2. **Root (once):** run `init-root` outside the repository. Record date, operator, subject, serial and **SHA-256
-   fingerprint** in the ceremony log. Verify independently:
-   ```bash
-   openssl x509 -in root-ca.crt -noout -text
-   openssl x509 -in root-ca.crt -noout -fingerprint -sha256   # must match the log
-   ```
-   Move `root-ca.p12` to offline storage, keep a second copy elsewhere, and store the passphrase apart from both.
-3. **Issuing CA (yearly):** run the three steps above. Record the issuing serial and fingerprint, then verify:
-   ```bash
-   openssl verify -CAfile root-ca.crt issuing-ca.crt          # must print OK
-   ```
-4. Distribute `root-ca.crt` to the trust stores; whoever installs it compares the fingerprint with the log.
+## Ceremony log
+
+Record the date, the operator, and the subject, serial and **SHA-256 fingerprint** the tool prints. Whoever installs
+`root-ca.crt` in a trust store compares its fingerprint with the log
+(`openssl x509 -in root-ca.crt -noout -fingerprint -sha256`).
+
+In a real deployment the root token stays on an air-gapped machine or in a safe, with a second copy made by the HSM's
+own backup mechanism, and ceremonies have witnesses.

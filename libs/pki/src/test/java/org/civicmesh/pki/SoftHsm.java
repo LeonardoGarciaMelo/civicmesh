@@ -18,7 +18,7 @@ import java.util.stream.Stream;
  *
  * <ul>
  *   <li>It finds its configuration through the {@code SOFTHSM2_CONF} environment variable, which a running JVM cannot
- *       set for itself. Maven's Failsafe plugin sets it (see this module's pom.xml) to a file under {@code target/},
+ *       set for itself. Maven's Failsafe plugin sets it (see the pom.xml of each module that uses this class) to a file under {@code target/},
  *       written here.
  *   <li>It reads its list of tokens <em>once</em>, when the library is initialised in a process. A token created later
  *       by {@code softhsm2-util} is invisible to that process. So all tokens are created up front, in this class's
@@ -36,7 +36,7 @@ public final class SoftHsm {
             Path.of(System.getenv().getOrDefault("SOFTHSM2_LIBRARY", "/usr/lib/softhsm/libsofthsm2.so"));
 
     /** Enough for every test in one JVM; raise it if a module's tests need more. */
-    private static final int POOL_SIZE = 16;
+    private static final int POOL_SIZE = 48;
 
     private static final Pattern SLOT = Pattern.compile("reassigned to slot (\\d+)");
     private static final Deque<Long> AVAILABLE = new ArrayDeque<>();

@@ -67,6 +67,12 @@
         </dependency>
 
         <dependency>
+            <groupId>org.civicmesh</groupId>
+            <artifactId>pki</artifactId>
+            <type>test-jar</type>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc-test</artifactId>
             <scope>test</scope>
@@ -88,6 +94,16 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+            <plugin>
+                <!-- Tests keep the issuing CA in a real SoftHSM2 token; see the SoftHsm test helper in libs/pki. -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <configuration>
+                    <environmentVariables>
+                        <SOFTHSM2_CONF>${project.build.directory}/softhsm/softhsm2.conf</SOFTHSM2_CONF>
+                    </environmentVariables>
+                </configuration>
             </plugin>
         </plugins>
     </build>
