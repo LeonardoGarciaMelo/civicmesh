@@ -95,6 +95,7 @@ something a real deployment would buy, it says so and keeps the component replac
 | Infrastructure | Docker Compose → Kubernetes (k3s), Helm, ArgoCD, OpenBao |
 | Observability | OpenTelemetry, Prometheus, Grafana, Loki |
 | CI/CD and supply chain | GitHub Actions, CodeQL, Trivy, SBOM, cosign-signed images |
+| Artifact repository | Sonatype Nexus Repository, as a Maven Central proxy and host for internal libraries (phase 8) |
 
 ## 3. Non-negotiable rules
 
@@ -120,4 +121,4 @@ something a real deployment would buy, it says so and keeps the component replac
 | 5 | Events | Kafka, Outbox, queues with DLQ, transparency dashboard |
 | 6 | Full service | "Open a company" with Saga and Event Sourcing |
 | 7 | Documents | PDF signing and timestamping |
-| 8 | Production | Kubernetes, GitOps, observability, SLOs, load, chaos, supply chain, trust-ca replaced by EJBCA |
+| 8 | Production | Kubernetes, GitOps, observability, SLOs, load, chaos, supply chain, artifact repository (Nexus), trust-ca replaced by EJBCA |
