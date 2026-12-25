@@ -30,6 +30,11 @@
             <artifactId>pki</artifactId>
         </dependency>
         <dependency>
+            <!-- CSR type (PKCS #10) received from agencies. -->
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcpkix-jdk18on</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>

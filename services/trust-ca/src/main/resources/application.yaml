@@ -35,6 +35,9 @@ civicmesh:
       pkcs11-library: ${TRUST_CA_PKCS11_LIBRARY:/usr/lib/softhsm/libsofthsm2.so}
       slot: ${TRUST_CA_HSM_SLOT:}
       pin: ${TRUST_CA_HSM_PIN:}
+    # Where relying parties find the CRL, the OCSP responder and the issuing CA certificate (served from step 1.7 on).
+    # Written into every certificate, so changing it only affects certificates issued afterwards.
+    pki-base-url: ${TRUST_CA_PKI_BASE_URL:http://pki.civicmesh.test}
 
 management:
   endpoints:
