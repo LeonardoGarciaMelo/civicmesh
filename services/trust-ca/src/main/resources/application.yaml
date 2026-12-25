@@ -26,8 +26,19 @@ spring:
         # Instants are written and read in UTC regardless of the JVM or server time zone.
         jdbc.time_zone: UTC
 
+# HTTPS only. The certificate comes from this service's own issuing CA (ServerCertificate) and is renewed in process.
+server:
+  port: ${TRUST_CA_PORT:8443}
+  ssl:
+    bundle: trust-ca
+    # Client certificates are requested, not required: an agency enrolling for the first time has none yet (ADR-0011).
+    # What a caller without one may do is decided by SecurityConfiguration.
+    client-auth: want
+
 civicmesh:
   trust-ca:
+    # DNS names in the HTTPS certificate: how clients reach this service.
+    server-names: ${TRUST_CA_SERVER_NAMES:ca.civicmesh.test,localhost}
     issuing-ca:
       # The HSM token prepared by the issuing CA key ceremony (tools/ca-cli/README.md, ADR-0013). Slot and PIN come
       # from the environment (rule 6) and have no defaults on purpose: without them the service refuses to start.

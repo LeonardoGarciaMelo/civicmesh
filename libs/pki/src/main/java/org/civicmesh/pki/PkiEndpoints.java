@@ -21,6 +21,14 @@ public record PkiEndpoints(URI crl, URI ocsp, URI caIssuers) {
         requireHttp(caIssuers, "caIssuers");
     }
 
+    /** The standard CivicMesh locations under one public base URL, e.g. {@code http://pki.civicmesh.test}. */
+    public static PkiEndpoints under(URI baseUrl) {
+        return new PkiEndpoints(
+                URI.create(baseUrl + "/crl/issuing-ca.crl"),
+                URI.create(baseUrl + "/ocsp"),
+                URI.create(baseUrl + "/ca/issuing-ca.crt"));
+    }
+
     private static void requireHttp(URI uri, String name) {
         if (uri == null || !uri.isAbsolute() || !"http".equals(uri.getScheme()) || uri.getHost() == null) {
             throw new IllegalArgumentException("The " + name + " endpoint must be an absolute http:// URL: " + uri);

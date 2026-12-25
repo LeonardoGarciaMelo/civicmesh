@@ -1,6 +1,5 @@
 package org.civicmesh.trustca.certificate;
 
-import java.net.URI;
 import java.security.PublicKey;
 import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
@@ -15,7 +14,6 @@ import org.civicmesh.trustca.ca.IssuingCa;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -34,16 +32,10 @@ public class AgencyCertificateIssuer {
     private final SecureRandom random = new SecureRandom();
 
     AgencyCertificateIssuer(
-            IssuingCa issuingCa,
-            IssuedCertificateRepository certificates,
-            @Value("${civicmesh.trust-ca.pki-base-url}") URI pkiBaseUrl,
-            Clock clock) {
+            IssuingCa issuingCa, IssuedCertificateRepository certificates, PkiEndpoints endpoints, Clock clock) {
         this.issuingCa = issuingCa;
         this.certificates = certificates;
-        this.endpoints = new PkiEndpoints(
-                URI.create(pkiBaseUrl + "/crl/issuing-ca.crl"),
-                URI.create(pkiBaseUrl + "/ocsp"),
-                URI.create(pkiBaseUrl + "/ca/issuing-ca.crt"));
+        this.endpoints = endpoints;
         this.clock = clock;
     }
 

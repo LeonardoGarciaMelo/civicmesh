@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import org.civicmesh.trustca.TestDatabase;
+import org.civicmesh.trustca.TestHttps;
 import org.civicmesh.trustca.TestIssuingCaToken;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -30,7 +31,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Proves rule 2 (deny by default) against the real application over real HTTP.
+ * Proves rule 2 (deny by default) against the real application over real HTTPS, as a caller without a client certificate.
  *
  * <p>The most important test is {@link #everyRegisteredEndpointRefusesAnonymousCallers()}: it discovers every
  * MVC endpoint at runtime, so an endpoint added in the future is covered without anyone editing this test.
@@ -42,7 +43,7 @@ class DenyByDefaultIT {
     private static final String PROBLEMS = "https://problems.civicmesh.example/";
     private static final Set<String> REFUSAL_TYPES = Set.of(PROBLEMS + "unauthenticated", PROBLEMS + "access-denied");
 
-    private final HttpClient http = HttpClient.newHttpClient();
+    private final HttpClient http = TestHttps.anonymous(TestIssuingCaToken.pki().root);
     private final JsonMapper json = JsonMapper.builder().build();
 
     @LocalServerPort
@@ -162,7 +163,7 @@ class DenyByDefaultIT {
     }
 
     private HttpResponse<String> send(String method, String path) throws Exception {
-        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+        HttpRequest request = HttpRequest.newBuilder(URI.create("https://localhost:" + port + path))
                 .method(method, HttpRequest.BodyPublishers.noBody())
                 .build();
         return http.send(request, HttpResponse.BodyHandlers.ofString());

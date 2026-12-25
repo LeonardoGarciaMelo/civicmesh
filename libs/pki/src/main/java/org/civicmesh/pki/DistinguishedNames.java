@@ -17,12 +17,18 @@ public final class DistinguishedNames {
     public static final String ISSUING_CA_UNIT = "Issuing CA";
     public static final String AGENCIES_UNIT = "Agencies";
     public static final String OPERATORS_UNIT = "Operators";
+    public static final String SERVICES_UNIT = "Services";
 
     private DistinguishedNames() {}
 
     /** @param agencyCode the registered agency code, e.g. {@code traffic-department} */
     public static X500Name agency(String agencyCode) {
         return build(AGENCIES_UNIT, agencyCode);
+    }
+
+    /** A platform service, e.g. {@code trust-ca}. */
+    public static X500Name service(String serviceName) {
+        return build(SERVICES_UNIT, serviceName);
     }
 
     public static X500Name operator(String operatorName) {

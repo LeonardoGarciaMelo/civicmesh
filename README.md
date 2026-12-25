@@ -112,7 +112,8 @@ downloads the pinned version and verifies its checksum.
 cp .env.example .env          # then edit the passwords
 docker compose up -d          # from the repository root: reads .env automatically
 
-# Run the trust CA (only health is public: http://localhost:8080/actuator/health).
+# Run the trust CA. HTTPS only, with a certificate from its own CA:
+#   curl --cacert ~/.civicmesh/ca/root-ca.crt https://localhost:8443/actuator/health
 # It needs the database above and an issuing CA: run the key ceremony in tools/ca-cli/README.md once, then
 # set SOFTHSM2_CONF, TRUST_CA_HSM_SLOT and TRUST_CA_HSM_PIN in .env. Flyway creates the tables on startup.
 set -a && source .env && set +a   # export the variables of .env into this shell

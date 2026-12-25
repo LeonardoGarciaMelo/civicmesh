@@ -20,6 +20,7 @@ import picocli.CommandLine.Command;
             IssuingRequestCommand.class,
             IssuingSignCommand.class,
             IssuingInstallCommand.class,
+            IssueOperatorCommand.class,
             CommandLine.HelpCommand.class
         })
 public class CaCli {
