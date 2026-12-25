@@ -1,11 +1,14 @@
 package org.civicmesh.trustca.ca;
 
+import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import org.civicmesh.pki.CertificateEncoding;
+import org.civicmesh.pki.PkiEndpoints;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -26,6 +29,12 @@ class IssuingCaConfiguration {
     @ConditionalOnMissingBean
     Clock clock() {
         return Clock.systemUTC();
+    }
+
+    /** Written into every certificate this service issues. */
+    @Bean
+    PkiEndpoints pkiEndpoints(@Value("${civicmesh.trust-ca.pki-base-url}") URI baseUrl) {
+        return PkiEndpoints.under(baseUrl);
     }
 
     @Bean

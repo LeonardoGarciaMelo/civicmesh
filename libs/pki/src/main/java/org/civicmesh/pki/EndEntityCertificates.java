@@ -9,6 +9,7 @@ import java.security.cert.X509Certificate;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.List;
 import java.util.regex.Pattern;
 import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.asn1.x509.BasicConstraints;
@@ -23,7 +24,6 @@ import org.bouncycastle.cert.jcajce.JcaX509CertificateHolder;
 import org.bouncycastle.cert.jcajce.JcaX509ExtensionUtils;
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
 import org.bouncycastle.operator.OperatorCreationException;
-import org.jspecify.annotations.Nullable;
 
 /**
  * End-entity certificates — the ones that are not CAs — issued by the issuing CA (ADR-0007).
@@ -32,6 +32,7 @@ import org.jspecify.annotations.Nullable;
  *   <li><b>Agency</b>: 24 hours, TLS server <em>and</em> client (in mTLS an agency is both), identified by the DNS
  *       name {@code <code>.agencies.civicmesh.test} in the Subject Alternative Name.
  *   <li><b>Operator</b>: 7 days (people take weekends off, ADR-0008), TLS client only, no DNS name.
+ *   <li><b>Service</b>: 24 hours, TLS server only, for platform services such as trust-ca itself.
  * </ul>
  *
  * The subject always comes from the caller (the trust-ca registry), never from a CSR.
@@ -40,6 +41,7 @@ public final class EndEntityCertificates {
 
     public static final EcCurve KEY_CURVE = EcCurve.P256;
     public static final Duration AGENCY_LIFETIME = Duration.ofHours(24);
+    public static final Duration SERVICE_LIFETIME = Duration.ofHours(24);
     public static final Duration OPERATOR_LIFETIME = Duration.ofDays(7);
     public static final String AGENCY_DNS_SUFFIX = ".agencies.civicmesh.test";
 
@@ -79,7 +81,7 @@ public final class EndEntityCertificates {
                 DistinguishedNames.agency(agencyCode),
                 AGENCY_LIFETIME,
                 new KeyPurposeId[] {KeyPurposeId.id_kp_serverAuth, KeyPurposeId.id_kp_clientAuth},
-                dnsName,
+                List.of(dnsName),
                 endpoints,
                 now,
                 random);
@@ -101,7 +103,33 @@ public final class EndEntityCertificates {
                 DistinguishedNames.operator(operatorName),
                 OPERATOR_LIFETIME,
                 new KeyPurposeId[] {KeyPurposeId.id_kp_clientAuth},
-                null,
+                List.of(),
+                endpoints,
+                now,
+                random);
+    }
+
+    /** As {@link #agency}, for a platform service: server authentication only, under the given DNS names. */
+    public static X509Certificate service(
+            X509Certificate issuer,
+            PrivateKey issuerKey,
+            PublicKey subjectKey,
+            String serviceName,
+            List<String> dnsNames,
+            PkiEndpoints endpoints,
+            Instant now,
+            SecureRandom random) {
+        if (dnsNames.isEmpty()) {
+            throw new IllegalArgumentException("A service certificate needs at least one DNS name.");
+        }
+        return issue(
+                issuer,
+                issuerKey,
+                subjectKey,
+                DistinguishedNames.service(serviceName),
+                SERVICE_LIFETIME,
+                new KeyPurposeId[] {KeyPurposeId.id_kp_serverAuth},
+                dnsNames,
                 endpoints,
                 now,
                 random);
@@ -114,7 +142,7 @@ public final class EndEntityCertificates {
             X500Name subject,
             Duration lifetime,
             KeyPurposeId[] purposes,
-            @Nullable String dnsName,
+            List<String> dnsNames,
             PkiEndpoints endpoints,
             Instant now,
             SecureRandom random) {
@@ -151,12 +179,12 @@ public final class EndEntityCertificates {
                             Extension.authorityInfoAccess,
                             false,
                             ProfileExtensions.authorityInformationAccess(endpoints.ocsp(), endpoints.caIssuers()));
-            if (dnsName != null) {
+            if (!dnsNames.isEmpty()) {
                 // TLS clients verify the server's identity against the SAN only, never the CN (RFC 9525).
-                builder.addExtension(
-                        Extension.subjectAlternativeName,
-                        false,
-                        new GeneralNames(new GeneralName(GeneralName.dNSName, dnsName)));
+                GeneralName[] names = dnsNames.stream()
+                        .map(name -> new GeneralName(GeneralName.dNSName, name))
+                        .toArray(GeneralName[]::new);
+                builder.addExtension(Extension.subjectAlternativeName, false, new GeneralNames(names));
             }
             return CertificateSigning.signAndVerify(builder, issuerKey, issuer.getPublicKey(), random);
         } catch (GeneralSecurityException | OperatorCreationException | IOException e) {

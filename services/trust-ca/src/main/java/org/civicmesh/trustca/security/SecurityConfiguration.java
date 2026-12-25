@@ -11,9 +11,9 @@ import org.springframework.security.web.SecurityFilterChain;
 /**
  * Deny-by-default security baseline (rule 2, ADR-0006).
  *
- * <p>Only the health probes are public. Every other request — including paths that do not exist, so that
- * an anonymous caller cannot even discover which endpoints exist — is refused. New endpoints must be opened
- * explicitly, with an authorization rule, in a later phase.
+ * <p>Only the health probes are public. The management API ({@code /v1}) is for operators, identified by their client
+ * certificate (ADR-0014). Every other request — including paths that do not exist, so that an anonymous caller cannot
+ * even discover which endpoints exist — is refused.
  */
 @Configuration(proxyBeanMethods = false)
 class SecurityConfiguration {
@@ -24,13 +24,19 @@ class SecurityConfiguration {
     };
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, ProblemDetailsSecurityHandlers problemHandlers)
+    SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            ProblemDetailsSecurityHandlers problemHandlers,
+            ClientCertificateAuthentication clientCertificates)
             throws Exception {
         http.authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.GET, PUBLIC_HEALTH_ENDPOINTS)
                         .permitAll()
+                        .requestMatchers("/v1/**")
+                        .hasRole(ClientCertificateAuthentication.OPERATOR)
                         .anyRequest()
                         .denyAll())
+                .x509(x509 -> x509.authenticationUserDetailsService(clientCertificates))
                 .exceptionHandling(exceptions ->
                         exceptions.authenticationEntryPoint(problemHandlers).accessDeniedHandler(problemHandlers))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));

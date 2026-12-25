@@ -35,6 +35,9 @@ public final class SoftHsm {
     public static final Path LIBRARY =
             Path.of(System.getenv().getOrDefault("SOFTHSM2_LIBRARY", "/usr/lib/softhsm/libsofthsm2.so"));
 
+    /** Absolute, so that a program of the same name earlier in the PATH can never run instead. */
+    private static final String UTILITY = "/usr/bin/softhsm2-util";
+
     /** Enough for every test in one JVM; raise it if a module's tests need more. */
     private static final int POOL_SIZE = 48;
 
@@ -62,15 +65,7 @@ public final class SoftHsm {
     private static long initializeToken(String label) {
         try {
             Process process = new ProcessBuilder(
-                            "softhsm2-util",
-                            "--init-token",
-                            "--free",
-                            "--label",
-                            label,
-                            "--so-pin",
-                            SO_PIN,
-                            "--pin",
-                            PIN)
+                            UTILITY, "--init-token", "--free", "--label", label, "--so-pin", SO_PIN, "--pin", PIN)
                     .redirectErrorStream(true)
                     .start();
             String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);

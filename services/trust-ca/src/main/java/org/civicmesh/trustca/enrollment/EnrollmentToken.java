@@ -15,8 +15,9 @@ import org.jspecify.annotations.Nullable;
  * A one-time enrollment token (ADR-0008). Only the SHA-256 hash of the token is stored: whoever reads the database
  * cannot use what they find.
  *
- * <p>Consuming a token is a read-then-write on shared state (rule 5). It is done in one atomic conditional UPDATE in
- * step 1.5, not by loading this entity and setting {@code usedAt}, so this entity has no setter for it.
+ * <p>Consuming a token is a read-then-write on shared state (rule 5). It is done in one atomic conditional UPDATE
+ * ({@link EnrollmentTokenRepository#consume}), not by loading this entity and
+ * setting {@code usedAt}, so this entity has no setter for it.
  */
 @Entity
 @Table(name = "enrollment_token")

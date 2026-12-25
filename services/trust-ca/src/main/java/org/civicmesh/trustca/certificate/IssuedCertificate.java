@@ -17,6 +17,7 @@ import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.time.Instant;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Persistable;
 
 /**
@@ -36,6 +37,10 @@ public class IssuedCertificate implements Persistable<BigInteger> {
 
     @Column(name = "agency_id", nullable = false, updatable = false)
     private UUID agencyId;
+
+    /** The one-time token that paid for this certificate; null for renewals. */
+    @Column(name = "enrollment_token_id", updatable = false)
+    private @Nullable UUID enrollmentTokenId;
 
     @Column(name = "subject_dn", nullable = false, updatable = false, length = 500)
     private String subjectDn;
@@ -63,7 +68,14 @@ public class IssuedCertificate implements Persistable<BigInteger> {
 
     /** Records a certificate that was just signed for {@code agencyId}. */
     public static IssuedCertificate record(X509Certificate certificate, UUID agencyId, Instant now) {
+        return record(certificate, agencyId, null, now);
+    }
+
+    /** As above, for a first certificate obtained with an enrollment token. */
+    public static IssuedCertificate record(
+            X509Certificate certificate, UUID agencyId, @Nullable UUID enrollmentTokenId, Instant now) {
         IssuedCertificate issued = new IssuedCertificate();
+        issued.enrollmentTokenId = enrollmentTokenId;
         issued.serialNumber = certificate.getSerialNumber();
         issued.agencyId = agencyId;
         issued.subjectDn = certificate.getSubjectX500Principal().getName();

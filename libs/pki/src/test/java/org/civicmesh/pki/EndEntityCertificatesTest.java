@@ -99,6 +99,26 @@ class EndEntityCertificatesTest {
         assertThat(operator.getNotAfter().toInstant()).isEqualTo(NOW.plusSeconds(7 * 86_400));
     }
 
+    @Test
+    void serviceCertificateValidatesForServerAuthenticationOnlyUnderAllItsNames() throws Exception {
+        X509Certificate service = EndEntityCertificates.service(
+                issuing,
+                issuingKeys.getPrivate(),
+                KeyPairs.generate(EcCurve.P256, RANDOM).getPublic(),
+                "trust-ca",
+                List.of("ca.civicmesh.test", "localhost"),
+                ENDPOINTS,
+                NOW,
+                RANDOM);
+
+        assertValidFor(service, SERVER_AUTH);
+        assertThatThrownBy(() -> assertValidFor(service, CLIENT_AUTH))
+                .isInstanceOf(java.security.cert.CertPathValidatorException.class);
+        assertThat(service.getSubjectAlternativeNames())
+                .containsExactly(List.of(2, "ca.civicmesh.test"), List.of(2, "localhost"));
+        assertThat(service.getSubjectX500Principal().getName()).isEqualTo("CN=trust-ca,OU=Services,O=CivicMesh");
+    }
+
     // --- the agency profile, field by field (ADR-0007) ---------------------------------------------------------
 
     @Test

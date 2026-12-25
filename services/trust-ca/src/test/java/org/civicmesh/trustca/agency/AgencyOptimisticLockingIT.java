@@ -3,6 +3,7 @@ package org.civicmesh.trustca.agency;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -44,6 +45,9 @@ class AgencyOptimisticLockingIT {
 
     @Autowired
     private AgencyRepository agencies;
+
+    @Autowired
+    private EntityManager entityManager;
 
     @Autowired
     private PlatformTransactionManager transactionManager;
@@ -113,6 +117,40 @@ class AgencyOptimisticLockingIT {
         assertThat(suspended ^ renamed)
                 .as("the winner's change only — never a mix of both")
                 .isTrue();
+    }
+
+    @Test
+    void anAgencyCannotBeChangedWhileACertificateIsBeingIssuedToIt() throws Exception {
+        UUID id = inTransaction(() -> agencies.save(Agency.register("revenue-service", "Revenue Service", NOW))
+                .id());
+        // The row lock an UPDATE needs, failing at once instead of waiting.
+        Callable<Boolean> tryToChange = () -> {
+            try {
+                return inTransaction(() -> !entityManager
+                        .createNativeQuery("SELECT 1 FROM agency WHERE id = ?1 FOR NO KEY UPDATE NOWAIT")
+                        .setParameter(1, id)
+                        .getResultList()
+                        .isEmpty());
+            } catch (RuntimeException locked) {
+                return false;
+            }
+        };
+
+        try (ExecutorService other = Executors.newSingleThreadExecutor()) {
+            boolean changedDuringIssuance = inTransaction(() -> {
+                agencies.findByCodeForShare("revenue-service").orElseThrow(); // what EnrollmentService does first
+                try {
+                    return other.submit(tryToChange).get(30, TimeUnit.SECONDS);
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+
+            assertThat(changedDuringIssuance).isFalse();
+            assertThat(other.submit(tryToChange).get(30, TimeUnit.SECONDS))
+                    .as("free again once the transaction ends")
+                    .isTrue();
+        }
     }
 
     /** Reads the agency, waits until the other thread has read it too, then applies {@code change} and commits. */

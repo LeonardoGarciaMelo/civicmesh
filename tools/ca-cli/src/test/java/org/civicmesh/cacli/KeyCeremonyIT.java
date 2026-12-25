@@ -112,6 +112,46 @@ class KeyCeremonyIT {
         }
     }
 
+    @Test
+    void anOperatorCertificateComesWithTheChainUpToTheRoot() throws Exception {
+        SecureRandom random = new SecureRandom();
+        var keys = KeyPairs.generate(EcCurve.P256, random);
+        Path csr = dir.resolve("alice.csr");
+        Files.writeString(
+                csr, CertificateRequests.toPem(CertificateRequests.create(keys, new X500Name("CN=x"), random)));
+        Path out = dir.resolve("alice.crt");
+        String[] arguments = {
+            "issue-operator",
+            "--slot",
+            "" + issuingSlot,
+            "--pin-env",
+            "PIN",
+            "--name",
+            "alice",
+            "--csr",
+            csr.toString(),
+            "--out",
+            out.toString()
+        };
+
+        fail("no installed issuing CA", arguments); // the ceremony is not finished yet
+        succeed(sign(request));
+        succeed(install(rootCertificate));
+        succeed(arguments);
+
+        List<X509Certificate> chain;
+        try (var in = Files.newInputStream(out)) {
+            chain = CertificateFactory.getInstance("X.509").generateCertificates(in).stream()
+                    .map(X509Certificate.class::cast)
+                    .toList();
+        }
+        assertThat(chain).hasSize(2);
+        assertThat(chain.get(0).getSubjectX500Principal().getName()).isEqualTo("CN=alice,OU=Operators,O=CivicMesh");
+        assertThat(chain.get(0).getPublicKey()).isEqualTo(keys.getPublic());
+        chain.get(0).verify(chain.get(1).getPublicKey());
+        assertThat(chain.get(1)).isEqualTo(read(issuingCertificate));
+    }
+
     // --- mistakes and attacks ------------------------------------------------------------------------------------
 
     @Test

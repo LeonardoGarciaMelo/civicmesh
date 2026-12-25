@@ -1,5 +1,6 @@
 package org.civicmesh.trustca;
 
+import java.time.Duration;
 import java.time.Instant;
 import org.civicmesh.pki.SoftHsm;
 import org.civicmesh.trustca.ca.TestPki;
@@ -12,13 +13,22 @@ import org.springframework.test.context.DynamicPropertyRegistry;
  */
 public final class TestIssuingCaToken {
 
+    private static TestPki pki;
     private static Long slot;
 
     private TestIssuingCaToken() {}
 
+    /** The PKI behind the token. A month old, so tests can also issue certificates that have already expired. */
+    public static synchronized TestPki pki() {
+        if (pki == null) {
+            pki = TestPki.createdAt(Instant.now().minus(Duration.ofDays(30)));
+        }
+        return pki;
+    }
+
     private static synchronized long slot() {
         if (slot == null) {
-            slot = TestPki.createdAt(Instant.now()).createIssuingCaToken();
+            slot = pki().createIssuingCaToken();
         }
         return slot;
     }

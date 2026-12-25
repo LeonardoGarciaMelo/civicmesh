@@ -15,6 +15,7 @@ In development the HSM is SoftHSM2. With real hardware, only `--pkcs11-library` 
 | `issuing-request` | trust-ca host, issuing token | Step 1/3: create the issuing CA key and a CSR |
 | `issuing-sign` | offline machine, root token | Step 2/3: sign the issuing CA certificate |
 | `issuing-install` | trust-ca host, issuing token | Step 3/3: store the signed chain next to the key |
+| `issue-operator` | trust-ca host, issuing token | Certify an operator's key for 7 days |
 
 Options shared by all: `--slot` (the token), `--pin-env VARIABLE` (automation; otherwise the PIN is prompted for) and
 `--pkcs11-library` (default: SoftHSM2). Run `ca-cli <command> --help` for the rest.
@@ -33,18 +34,12 @@ infra/hsm/create-token.sh civicmesh-root    ~/.civicmesh/hsm/root
 infra/hsm/create-token.sh civicmesh-issuing ~/.civicmesh/hsm/issuing
 ```
 
-**2. Prepare the terminal.** `SOFTHSM2_CONF` selects the device, as plugging in a different HSM would; `use_hsm` sets it
-and reads the token's slot number from the device.
+**2. Prepare the terminal**, in every new one. [shell.sh](shell.sh) defines `ca-cli` and `use_hsm`. `use_hsm` selects a
+device through `SOFTHSM2_CONF`, as plugging in a different HSM would, and reads the token's slot number from it.
 
 ```bash
 ./mvnw -q -pl tools/ca-cli -am package -DskipTests
-function ca-cli { java -jar tools/ca-cli/target/ca-cli-0.1.0-SNAPSHOT.jar "$@"; }
-function use_hsm {
-  export SOFTHSM2_CONF=~/.civicmesh/hsm/$1/softhsm2.conf
-  SLOT=$(softhsm2-util --show-slots | awk -v label="civicmesh-$1" '/^Slot [0-9]+/{s=$2} $1=="Label:" && $2==label{print s}')
-  if [ -z "$SLOT" ]; then echo "No token named civicmesh-$1: run step 1 for it."; return 1; fi
-  echo "Using the $1 token, slot $SLOT"
-}
+source tools/ca-cli/shell.sh
 ```
 
 **3. Root CA** (once in the life of the system).
@@ -60,6 +55,15 @@ use_hsm issuing && ca-cli issuing-request --slot $SLOT --out ~/.civicmesh/ca/iss
 use_hsm root && ca-cli issuing-sign --slot $SLOT --csr ~/.civicmesh/ca/issuing-ca.csr --out ~/.civicmesh/ca/issuing-ca.crt
 use_hsm issuing && ca-cli issuing-install --slot $SLOT --certificate ~/.civicmesh/ca/issuing-ca.crt --root-certificate ~/.civicmesh/ca/root-ca.crt
 openssl verify -CAfile ~/.civicmesh/ca/root-ca.crt ~/.civicmesh/ca/issuing-ca.crt
+```
+
+**5. First operator.** The operator creates a key and a request on their own machine; OpenSSL asks for a passphrase to
+protect the key.
+
+```bash
+mkdir -p ~/.civicmesh/operator
+openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -subj "/CN=alice" -keyout ~/.civicmesh/operator/alice.key -out ~/.civicmesh/operator/alice.csr
+use_hsm issuing && ca-cli issue-operator --slot $SLOT --name alice --csr ~/.civicmesh/operator/alice.csr --out ~/.civicmesh/operator/alice.crt
 ```
 
 ## Ceremony log
