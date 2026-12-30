@@ -35,13 +35,43 @@ class SecurityConfiguration {
     /** RFC 7030 §4.1.2 and §4.5: neither should require authentication. */
     private static final String[] PUBLIC_EST_INFORMATION = {"/.well-known/est/cacerts", "/.well-known/est/csrattrs"};
 
+    private static final String EST_RENEWAL = "/.well-known/est/simplereenroll";
+
+    /**
+     * EST renewal (ADR-0011): only the agency's current certificate counts. Kept apart from first enrollment, where only
+     * the token counts, so that a caller presenting both is never identified by the wrong one.
+     */
+    @Bean
+    @Order(1)
+    SecurityFilterChain estRenewalSecurityFilterChain(
+            HttpSecurity http, ClientCertificateAuthentication clientCertificates) throws Exception {
+        String explanation = "Renewal requires a TLS connection with the agency's current certificate.";
+        http.securityMatcher(EST_RENEWAL)
+                .authorizeHttpRequests(authorize -> authorize
+                        .requestMatchers(HttpMethod.POST, EST_RENEWAL)
+                        .hasRole(ClientCertificateAuthentication.AGENCY)
+                        .anyRequest()
+                        .denyAll())
+                .x509(x509 -> x509.authenticationUserDetailsService(clientCertificates))
+                // 403 even without a certificate: 401 would have to name an HTTP authentication scheme, and none works.
+                .exceptionHandling(exceptions -> exceptions
+                        .authenticationEntryPoint((request, response, exception) ->
+                                refuseEst(response, HttpStatus.FORBIDDEN, explanation))
+                        .accessDeniedHandler((request, response, exception) ->
+                                refuseEst(response, HttpStatus.FORBIDDEN, explanation)))
+                .csrf(csrf -> csrf.requireCsrfProtectionMatcher(SecurityConfiguration::isCrossSiteWrite))
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
+        return http.build();
+    }
+
     /**
      * EST (ADR-0011): enrolling agencies authenticate with HTTP Basic, and errors are plain text, as RFC 7030 specifies.
      * The CA certificates and the request requirements are public. Everything else under the path is refused.
      */
     @Bean
-    @Order(1)
+    @Order(2)
     SecurityFilterChain estSecurityFilterChain(HttpSecurity http, EnrollmentService enrollment) throws Exception {
+        String explanation = "Authentication with a valid agency code and enrollment token is required.";
         http.securityMatcher("/.well-known/est/**")
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.GET, PUBLIC_EST_INFORMATION)
@@ -52,21 +82,22 @@ class SecurityConfiguration {
                         .denyAll())
                 .authenticationProvider(new EnrollmentTokenAuthenticationProvider(enrollment))
                 .httpBasic(basic -> basic.authenticationEntryPoint(
-                        (request, response, exception) -> refuseEst(response, HttpStatus.UNAUTHORIZED)))
+                        (request, response, exception) -> refuseEst(response, HttpStatus.UNAUTHORIZED, explanation)))
                 .exceptionHandling(exceptions -> exceptions.accessDeniedHandler(
-                        (request, response, exception) -> refuseEst(response, HttpStatus.FORBIDDEN)))
+                        (request, response, exception) -> refuseEst(response, HttpStatus.FORBIDDEN, explanation)))
                 .csrf(csrf -> csrf.requireCsrfProtectionMatcher(SecurityConfiguration::isCrossSiteWrite))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
         return http.build();
     }
 
-    private static void refuseEst(HttpServletResponse response, HttpStatus status) throws IOException {
+    private static void refuseEst(HttpServletResponse response, HttpStatus status, String explanation)
+            throws IOException {
         response.setStatus(status.value());
         if (status == HttpStatus.UNAUTHORIZED) {
             response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Basic realm=\"CivicMesh EST\", charset=\"UTF-8\"");
         }
         response.setContentType("text/plain;charset=UTF-8");
-        response.getWriter().println("Authentication with a valid agency code and enrollment token is required.");
+        response.getWriter().println(explanation);
     }
 
     /**
@@ -81,7 +112,7 @@ class SecurityConfiguration {
     }
 
     @Bean
-    @Order(2)
+    @Order(3)
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             ProblemDetailsSecurityHandlers problemHandlers,

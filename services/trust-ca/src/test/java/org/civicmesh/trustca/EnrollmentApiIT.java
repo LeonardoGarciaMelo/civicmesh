@@ -242,6 +242,42 @@ class EnrollmentApiIT {
                 .isEqualTo(200);
     }
 
+    // --- renewal (RFC 7030 §4.2.2) -----------------------------------------------------------------------------------
+
+    @Test
+    void anAgencyRenewsWithItsCertificateAndNothingElse() throws Exception {
+        String token = registerAndCreateToken();
+        KeyPair keys = newKeys();
+        X509Certificate current =
+                certificates(enroll("traffic-department", token, csr(keys))).getFirst();
+        HttpClient withCertificate =
+                TestHttps.withCertificate(ROOT, keys.getPrivate(), current, issuingCa.certificate());
+        KeyPair newKeys = newKeys();
+
+        HttpResponse<String> renewed = send(withCertificate, renewal(csr(newKeys)));
+
+        assertThat(renewed.statusCode()).as(renewed.body()).isEqualTo(200);
+        assertThat(certificates(renewed).getFirst().getPublicKey()).isEqualTo(newKeys.getPublic());
+        HttpResponse<String> sameKey = send(withCertificate, renewal(csr(keys)));
+        assertThat(sameKey.statusCode()).isEqualTo(409);
+        assertThat(sameKey.body()).contains("Generate a new key pair");
+
+        for (HttpClient other : List.of(agency, operator)) {
+            HttpResponse<String> refused = send(other, renewal(csr(newKeys())));
+            assertThat(refused.statusCode()).isEqualTo(403);
+            assertPlainText(refused);
+        }
+        String secondToken = field(post(operator, TOKENS, ""), "token");
+        assertThat(send(agency, basic(renewal(csr(newKeys())), "traffic-department", secondToken))
+                        .statusCode())
+                .as("a token is for the first certificate only")
+                .isEqualTo(403);
+        assertThat(send(withCertificate, basic(est(ENROLL, csr(newKeys())), "traffic-department", secondToken))
+                        .statusCode())
+                .as("a token still works while a certificate is presented")
+                .isEqualTo(200);
+    }
+
     // --- helpers -------------------------------------------------------------------------------------------------
 
     private String registerAndCreateToken() throws Exception {
@@ -250,14 +286,21 @@ class EnrollmentApiIT {
     }
 
     private HttpResponse<String> enroll(String user, String password, String body) throws Exception {
+        return send(agency, basic(est(ENROLL, body), user, password));
+    }
+
+    private HttpRequest.Builder renewal(String body) {
+        return est("/.well-known/est/simplereenroll", body);
+    }
+
+    private HttpRequest.Builder est(String path, String body) {
+        return request(path).header("Content-Type", "application/pkcs10").POST(BodyPublishers.ofString(body));
+    }
+
+    private static HttpRequest.Builder basic(HttpRequest.Builder request, String user, String password) {
         String credentials =
                 Base64.getEncoder().encodeToString((user + ":" + password).getBytes(StandardCharsets.UTF_8));
-        return send(
-                agency,
-                request(ENROLL)
-                        .header("Authorization", "Basic " + credentials)
-                        .header("Content-Type", "application/pkcs10")
-                        .POST(BodyPublishers.ofString(body)));
+        return request.header("Authorization", "Basic " + credentials);
     }
 
     private HttpResponse<String> post(HttpClient client, String path, String body, String... idempotencyKey)

@@ -14,6 +14,8 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import org.civicmesh.pki.CertificateEncoding;
+import org.civicmesh.pki.CertificateRequests;
+import org.civicmesh.pki.DistinguishedNames;
 import org.civicmesh.pki.EcCurve;
 import org.civicmesh.pki.KeyPairs;
 import org.civicmesh.trustca.TestDatabase;
@@ -129,6 +131,33 @@ class EstInteroperabilityIT {
                 .contains("1.2.840.10045.2.1") // elliptic curve key
                 .contains("1.2.840.10045.3.1.7") // on P-256
                 .contains("1.2.840.10045.4.3.2"); // signing with ECDSA and SHA-256
+    }
+
+    @Test
+    void renewsWithItsCertificateAndANewKey() throws Exception {
+        X509Certificate current =
+                certificates(enroll(enrollment.createToken(AGENCY).value())).getFirst();
+        copy(CertificateEncoding.toPem(current) + CertificateEncoding.toPem(issuingCa.certificate()), "/est/chain.pem");
+        KeyPair newKeys = KeyPairs.generate(EcCurve.P256, new SecureRandom());
+        // The client copies the subject from the certificate only when it reuses the key, so the request is made here.
+        copy(
+                CertificateRequests.toPem(
+                        CertificateRequests.create(newKeys, DistinguishedNames.agency(AGENCY), new SecureRandom())),
+                "/est/new.csr");
+
+        ExecResult renewed =
+                estclient("reenroll", "-certs", "/est/chain.pem", "-key", "/est/agency.key", "-csr", "/est/new.csr");
+        // Without a request of its own, the client asks for the same key again, which CivicMesh does not allow.
+        ExecResult sameKey = estclient("reenroll", "-certs", "/est/chain.pem", "-key", "/est/agency.key");
+
+        assertThat(renewed.getExitCode()).as(renewed.getStderr()).isZero();
+        assertThat(certificates(renewed).getFirst().getPublicKey()).isEqualTo(newKeys.getPublic());
+        assertThat(sameKey.getExitCode()).isNotZero();
+        assertThat(sameKey.getStderr()).contains("Generate a new key pair");
+    }
+
+    private void copy(String content, String path) {
+        client.copyFileToContainer(Transferable.of(content), path);
     }
 
     private ExecResult enroll(String token) throws Exception {

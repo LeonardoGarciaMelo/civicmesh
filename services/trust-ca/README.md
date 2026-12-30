@@ -12,6 +12,7 @@ CA token (see [Getting started](../../README.md#getting-started) and the
 | `GET /.well-known/est/cacerts` | anyone | Download the CA certificates |
 | `GET /.well-known/est/csrattrs` | anyone | What a certificate request must look like: a P-256 key, SHA-256 |
 | `POST /.well-known/est/simpleenroll` | agency code + token (HTTP Basic) | Exchange a certificate request for a certificate |
+| `POST /.well-known/est/simplereenroll` | the agency's current certificate | Renew: exchange a request with a **new key** for the next certificate |
 
 `/v1` answers with RFC 9457 problem details; writes accept an `Idempotency-Key`
 ([ADR-0015](../../docs/adr/0015-management-api-idempotency-and-csrf.md)). The `/.well-known/est` endpoints follow EST, RFC 7030
@@ -57,3 +58,20 @@ curl --cacert ../ca/root-ca.crt --cert agency-chain.crt --key agency.key https:/
 ```
 
 The last command answers `403`: trust-ca recognises the agency, but the management API is for operators only.
+
+## Renewing a certificate
+
+An agency's certificate lasts 24 hours. While it is valid, it is all the agency needs to get the next one; after that, an
+operator must create a new token. Software would do this after 16 hours (two thirds of the lifetime). By hand:
+
+```bash
+cd ~/.civicmesh/agency
+openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -subj "/O=CivicMesh/OU=Agencies/CN=traffic-department" -keyout agency-new.key -outform DER -out agency-new.csr
+openssl base64 -in agency-new.csr -out agency-new.csr.b64
+curl --fail --cacert ../ca/root-ca.crt --cert agency-chain.crt --key agency.key -H "Content-Type: application/pkcs10" --data-binary @agency-new.csr.b64 -o agency-new.p7.b64 https://localhost:8443/.well-known/est/simplereenroll
+openssl base64 -d -in agency-new.p7.b64 | openssl pkcs7 -inform DER -print_certs -out agency-new.crt
+openssl x509 -in agency-new.crt -noout -subject -serial -dates
+```
+
+Every renewal needs a new key: asking again with a key that already has a certificate answers `409`. Repeating the very
+same request is safe and returns the same certificate.

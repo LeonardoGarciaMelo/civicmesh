@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.cert.X509Certificate;
 import java.util.Base64;
 import java.util.List;
+import java.util.function.Function;
 import org.bouncycastle.asn1.DERSet;
 import org.bouncycastle.asn1.est.AttrOrOID;
 import org.bouncycastle.asn1.est.CsrAttrs;
@@ -19,6 +20,8 @@ import org.civicmesh.trustca.ca.IssuingCa;
 import org.civicmesh.trustca.certificate.KeyAlreadyCertifiedException;
 import org.civicmesh.trustca.enrollment.EnrollmentRefusedException;
 import org.civicmesh.trustca.enrollment.EnrollmentService;
+import org.civicmesh.trustca.enrollment.RenewalRefusedException;
+import org.civicmesh.trustca.enrollment.RenewalService;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -28,6 +31,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -42,6 +46,9 @@ class EstController {
 
     private static final MediaType PKCS10 = MediaType.parseMediaType("application/pkcs10");
     private static final String PKCS7 = "application/pkcs7-mime";
+    /** Where the servlet container leaves the verified certificates of the TLS connection, the client's own first. */
+    private static final String CLIENT_CERTIFICATES = "jakarta.servlet.request.X509Certificate";
+
     private static final int MAX_REQUEST_BYTES = 16 * 1024; // a P-256 CSR takes well under 1 KiB
 
     /** An elliptic curve key on P-256 (the only kind {@link EnrollmentService} accepts), signing with SHA-256. */
@@ -51,10 +58,12 @@ class EstController {
     });
 
     private final EnrollmentService enrollment;
+    private final RenewalService renewal;
     private final IssuingCa issuingCa;
 
-    EstController(EnrollmentService enrollment, IssuingCa issuingCa) {
+    EstController(EnrollmentService enrollment, RenewalService renewal, IssuingCa issuingCa) {
         this.enrollment = enrollment;
+        this.renewal = renewal;
         this.issuingCa = issuingCa;
     }
 
@@ -80,6 +89,24 @@ class EstController {
             @RequestHeader(name = HttpHeaders.CONTENT_TYPE, required = false) @Nullable MediaType contentType,
             InputStream body)
             throws IOException {
+        return issue(contentType, body, csr -> enrollment.enroll(client.agencyCode(), client.token(), csr));
+    }
+
+    /** RFC 7030 §4.2.2: as {@link #enroll}, authenticated by the certificate being replaced. */
+    @PostMapping("/simplereenroll")
+    ResponseEntity<String> renew(
+            @RequestAttribute(CLIENT_CERTIFICATES) X509Certificate[] clientCertificates,
+            @RequestHeader(name = HttpHeaders.CONTENT_TYPE, required = false) @Nullable MediaType contentType,
+            InputStream body)
+            throws IOException {
+        return issue(contentType, body, csr -> renewal.renew(clientCertificates[0], csr));
+    }
+
+    private static ResponseEntity<String> issue(
+            @Nullable MediaType contentType,
+            InputStream body,
+            Function<PKCS10CertificationRequest, X509Certificate> issuance)
+            throws IOException {
         if (!PKCS10.equalsTypeAndSubtype(contentType)) {
             return error(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "The request must be application/pkcs10.");
         }
@@ -87,7 +114,7 @@ class EstController {
         if (encoded.length > MAX_REQUEST_BYTES) {
             return error(HttpStatus.CONTENT_TOO_LARGE, "The request is too large.");
         }
-        X509Certificate certificate = enrollment.enroll(client.agencyCode(), client.token(), parse(encoded));
+        X509Certificate certificate = issuance.apply(parse(encoded));
         return certificates(PKCS7 + "; smime-type=certs-only", List.of(certificate));
     }
 
@@ -121,8 +148,8 @@ class EstController {
         return error(HttpStatus.CONFLICT, e.getMessage());
     }
 
-    @ExceptionHandler
-    ResponseEntity<String> refused(EnrollmentRefusedException e) {
+    @ExceptionHandler({EnrollmentRefusedException.class, RenewalRefusedException.class})
+    ResponseEntity<String> refused(RuntimeException e) {
         return error(HttpStatus.FORBIDDEN, e.getMessage());
     }
 
