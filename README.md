@@ -88,7 +88,7 @@ flowchart LR
 ```
 libs/problem-details/   RFC 9457 error catalog and shared error handling
 libs/pki/               certificate profile: keys, serial numbers, certificate building
-services/trust-ca/      certificate authority service
+services/trust-ca/      certificate authority service (how to onboard an agency: services/trust-ca/README.md)
 tools/ca-cli/           offline CA tool for key ceremonies (root CA)
 infra/compose/          local Docker Compose stack
 docs/adr/               architecture decision records

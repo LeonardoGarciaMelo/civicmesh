@@ -25,7 +25,9 @@ import org.hibernate.annotations.UuidGenerator;
 public class Agency {
 
     /** RFC 1035 DNS label: lowercase letters, digits and inner hyphens. Mirrors agency_code_is_dns_label. */
-    static final Pattern CODE_FORMAT = Pattern.compile("^[a-z]([a-z0-9-]*[a-z0-9])?$");
+    static final String CODE_REGEX = "^[a-z]([a-z0-9-]*[a-z0-9])?$";
+
+    private static final Pattern CODE_FORMAT = Pattern.compile(CODE_REGEX);
 
     static final int CODE_MAX_LENGTH = 63;
     static final int DISPLAY_NAME_MAX_LENGTH = 200;

@@ -67,3 +67,8 @@ servers such as step-ca do.
 - Two wire conventions coexist in one service: EST's on `/.well-known/est`, CivicMesh's on `/v1`.
 - Enrollment through ACME (for example by cert-manager in phase 8) remains possible later as an additional front end
   to the same issuance service.
+
+## Amendments
+
+- **2026-12-30:** the `Idempotency-Key` header is ignored on EST endpoints rather than honoured: the token and public
+  key already identify a retry, and EST clients do not send the header.

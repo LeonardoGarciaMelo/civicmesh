@@ -43,6 +43,9 @@ class DenyByDefaultIT {
     private static final String PROBLEMS = "https://problems.civicmesh.example/";
     private static final Set<String> REFUSAL_TYPES = Set.of(PROBLEMS + "unauthenticated", PROBLEMS + "access-denied");
 
+    /** Every deliberate exception to deny by default. Adding one here must be a conscious, reviewed decision. */
+    private static final Set<String> PUBLIC_ENDPOINTS = Set.of("GET /.well-known/est/cacerts"); // ADR-0011
+
     private final HttpClient http = TestHttps.anonymous(TestIssuingCaToken.pki().root);
     private final JsonMapper json = JsonMapper.builder().build();
 
@@ -109,11 +112,13 @@ class DenyByDefaultIT {
 
     @Test
     void anonymousStateChangingRequestIsRefused() throws Exception {
-        // CSRF protection rejects it (403) before authorization even runs (401). Either way: refused.
-        HttpResponse<String> response = send("POST", "/v1/probe");
+        assertUnauthenticated(send("POST", "/v1/probe"));
+    }
 
-        assertThat(response.statusCode()).isEqualTo(403);
-        assertThat(problemType(response)).isEqualTo(PROBLEMS + "access-denied");
+    @ParameterizedTest
+    @ValueSource(strings = {"/.well-known/est/simplereenroll", "/.well-known/est/serverkeygen", "/.well-known/est"})
+    void unimplementedEstOperationsAreRefused(String path) throws Exception {
+        assertThat(send("POST", path).statusCode()).isEqualTo(401);
     }
 
     @Test
@@ -130,6 +135,9 @@ class DenyByDefaultIT {
             for (String pattern : mapping.getPatternValues()) {
                 String path = concretePath(pattern);
                 for (String method : methods) {
+                    if (PUBLIC_ENDPOINTS.contains(method + " " + path)) {
+                        continue;
+                    }
                     assertRefused(send(method, path));
                     checked.add(method + " " + path);
                 }
@@ -137,7 +145,8 @@ class DenyByDefaultIT {
         }
 
         // Guard against a vacuous pass: the probe endpoints must have been discovered and checked.
-        assertThat(checked).contains("GET /v1/probe", "POST /v1/probe");
+        assertThat(checked)
+                .contains("GET /v1/probe", "POST /v1/probe", "POST /v1/agencies", "POST /.well-known/est/simpleenroll");
     }
 
     /** Turns {@code /v1/agencies/{id}/**} into a callable path such as {@code /v1/agencies/1/x}. */
@@ -155,7 +164,10 @@ class DenyByDefaultIT {
         assertThat(response.statusCode())
                 .as("%s %s", response.request().method(), response.uri())
                 .isIn(401, 403);
-        assertThat(problemType(response)).isIn(REFUSAL_TYPES);
+        // EST endpoints answer in plain text, as their standard requires; ours in RFC 9457 problem details.
+        if (!response.uri().getPath().startsWith("/.well-known/est/")) {
+            assertThat(problemType(response)).isIn(REFUSAL_TYPES);
+        }
     }
 
     private String problemType(HttpResponse<String> response) throws Exception {

@@ -21,6 +21,7 @@ import org.civicmesh.pki.CertificateRequests;
 import org.civicmesh.pki.EcCurve;
 import org.civicmesh.pki.InvalidCertificateRequestException;
 import org.civicmesh.pki.KeyPairs;
+import org.civicmesh.problem.ProblemException;
 import org.civicmesh.trustca.TestDatabase;
 import org.civicmesh.trustca.TestIssuingCaToken;
 import org.civicmesh.trustca.agency.Agency;
@@ -167,7 +168,7 @@ class EnrollmentServiceIT {
         agencies.save(agency);
 
         assertRefused(AGENCY, token, csr(newKeys()));
-        assertThatThrownBy(() -> enrollment.createToken(AGENCY)).isInstanceOf(EnrollmentRefusedException.class);
+        assertThatThrownBy(() -> enrollment.createToken(AGENCY)).isInstanceOf(ProblemException.class);
     }
 
     @Test

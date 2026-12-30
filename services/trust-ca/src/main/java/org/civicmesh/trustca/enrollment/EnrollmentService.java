@@ -14,6 +14,9 @@ import java.util.Base64;
 import org.bouncycastle.pkcs.PKCS10CertificationRequest;
 import org.civicmesh.pki.CertificateRequests;
 import org.civicmesh.pki.EndEntityCertificates;
+import org.civicmesh.problem.CommonProblemType;
+import org.civicmesh.problem.ProblemException;
+import org.civicmesh.trustca.TrustCaProblemType;
 import org.civicmesh.trustca.agency.Agency;
 import org.civicmesh.trustca.agency.AgencyRepository;
 import org.civicmesh.trustca.agency.AgencyStatus;
@@ -53,11 +56,16 @@ public class EnrollmentService {
     /**
      * Generates a one-time token for an agency. The returned value cannot be recovered later.
      *
-     * @throws EnrollmentRefusedException if the agency does not exist or is suspended
+     * @throws ProblemException if the agency does not exist or is suspended; the caller is an operator, who may know
      */
     @Transactional
     public NewEnrollmentToken createToken(String agencyCode) {
-        Agency agency = activeAgency(agencyCode);
+        Agency agency = agencies.findByCodeForShare(agencyCode)
+                .orElseThrow(() -> new ProblemException(CommonProblemType.NOT_FOUND, "No agency has this code."));
+        if (agency.status() != AgencyStatus.ACTIVE) {
+            throw new ProblemException(
+                    TrustCaProblemType.AGENCY_SUSPENDED, "A suspended agency cannot obtain certificates.");
+        }
         byte[] secret = new byte[TOKEN_BYTES];
         random.nextBytes(secret);
         String value = Base64.getUrlEncoder().withoutPadding().encodeToString(secret);
@@ -97,6 +105,20 @@ public class EnrollmentService {
                 .filter(issued -> Arrays.equals(issued.publicKeySha256(), IssuedCertificate.publicKeySha256(publicKey)))
                 .map(IssuedCertificate::certificate)
                 .orElseThrow(EnrollmentRefusedException::new);
+    }
+
+    /**
+     * Whether the code and token identify an agency that may talk to the enrollment endpoint. Does not use the token up;
+     * {@link #enroll} makes the final, atomic decision.
+     */
+    @Transactional
+    public boolean recognises(String agencyCode, String tokenValue) {
+        return agencies.findByCodeForShare(agencyCode)
+                .filter(agency -> agency.status() == AgencyStatus.ACTIVE)
+                .flatMap(agency -> tokens.findByTokenHash(sha256(tokenValue))
+                        .filter(token -> token.agencyId().equals(agency.id())))
+                .filter(token -> clock.instant().isBefore(token.expiresAt()))
+                .isPresent();
     }
 
     private Agency activeAgency(String code) {
