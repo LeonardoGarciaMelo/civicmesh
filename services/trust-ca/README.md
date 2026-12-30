@@ -10,13 +10,17 @@ CA token (see [Getting started](../../README.md#getting-started) and the
 | `GET /v1/agencies/{code}` | operator certificate | Show an agency |
 | `POST /v1/agencies/{code}/enrollment-tokens` | operator certificate | Create a one-time enrollment token, valid for 4 hours |
 | `GET /.well-known/est/cacerts` | anyone | Download the CA certificates |
+| `GET /.well-known/est/csrattrs` | anyone | What a certificate request must look like: a P-256 key, SHA-256 |
 | `POST /.well-known/est/simpleenroll` | agency code + token (HTTP Basic) | Exchange a certificate request for a certificate |
 
 `/v1` answers with RFC 9457 problem details; writes accept an `Idempotency-Key`
-([ADR-0015](../../docs/adr/0015-management-api-idempotency-and-csrf.md)). The last two follow EST, RFC 7030
+([ADR-0015](../../docs/adr/0015-management-api-idempotency-and-csrf.md)). The `/.well-known/est` endpoints follow EST, RFC 7030
 ([ADR-0011](../../docs/adr/0011-certificate-enrollment-with-est.md)).
 
 ## Onboarding an agency with curl
+
+The steps below show what happens underneath. An agency would normally run an EST client instead; `EstInteroperabilityIT`
+does this with GlobalSign's.
 
 **1. As the operator** (`alice`, from the key ceremony): register the agency and create its token. The token is shown only
 once. curl asks for the passphrase of the operator's key.

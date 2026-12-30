@@ -20,7 +20,7 @@ import org.springframework.security.web.csrf.CsrfFilter;
 /**
  * Deny-by-default security baseline (rule 2, ADR-0006).
  *
- * <p>Only the health probes and the CA certificates are public. The management API ({@code /v1}) is for operators,
+ * <p>Only the health probes and EST's public information are open to anyone. The management API ({@code /v1}) is for operators,
  * identified by their client certificate (ADR-0014). Every other request — including paths that do not exist, so that an anonymous caller cannot
  * even discover which endpoints exist — is refused.
  */
@@ -32,18 +32,19 @@ class SecurityConfiguration {
         "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness"
     };
 
-    static final String PUBLIC_CA_CERTIFICATES = "/.well-known/est/cacerts";
+    /** RFC 7030 §4.1.2 and §4.5: neither should require authentication. */
+    private static final String[] PUBLIC_EST_INFORMATION = {"/.well-known/est/cacerts", "/.well-known/est/csrattrs"};
 
     /**
      * EST (ADR-0011): enrolling agencies authenticate with HTTP Basic, and errors are plain text, as RFC 7030 specifies.
-     * The CA certificates are public. Everything else under the path is refused.
+     * The CA certificates and the request requirements are public. Everything else under the path is refused.
      */
     @Bean
     @Order(1)
     SecurityFilterChain estSecurityFilterChain(HttpSecurity http, EnrollmentService enrollment) throws Exception {
         http.securityMatcher("/.well-known/est/**")
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers(HttpMethod.GET, PUBLIC_CA_CERTIFICATES)
+                        .requestMatchers(HttpMethod.GET, PUBLIC_EST_INFORMATION)
                         .permitAll()
                         .requestMatchers(HttpMethod.POST, "/.well-known/est/simpleenroll")
                         .hasRole(EnrollmentTokenAuthenticationProvider.ENROLLING)

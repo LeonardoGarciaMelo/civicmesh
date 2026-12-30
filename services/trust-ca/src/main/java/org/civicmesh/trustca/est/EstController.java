@@ -6,6 +6,12 @@ import java.nio.charset.StandardCharsets;
 import java.security.cert.X509Certificate;
 import java.util.Base64;
 import java.util.List;
+import org.bouncycastle.asn1.DERSet;
+import org.bouncycastle.asn1.est.AttrOrOID;
+import org.bouncycastle.asn1.est.CsrAttrs;
+import org.bouncycastle.asn1.pkcs.Attribute;
+import org.bouncycastle.asn1.sec.SECObjectIdentifiers;
+import org.bouncycastle.asn1.x9.X9ObjectIdentifiers;
 import org.bouncycastle.pkcs.PKCS10CertificationRequest;
 import org.civicmesh.pki.CertificateEncoding;
 import org.civicmesh.pki.InvalidCertificateRequestException;
@@ -38,6 +44,12 @@ class EstController {
     private static final String PKCS7 = "application/pkcs7-mime";
     private static final int MAX_REQUEST_BYTES = 16 * 1024; // a P-256 CSR takes well under 1 KiB
 
+    /** An elliptic curve key on P-256 (the only kind {@link EnrollmentService} accepts), signing with SHA-256. */
+    private static final CsrAttrs REQUEST_ATTRIBUTES = new CsrAttrs(new AttrOrOID[] {
+        new AttrOrOID(new Attribute(X9ObjectIdentifiers.id_ecPublicKey, new DERSet(SECObjectIdentifiers.secp256r1))),
+        new AttrOrOID(X9ObjectIdentifiers.ecdsa_with_SHA256)
+    });
+
     private final EnrollmentService enrollment;
     private final IssuingCa issuingCa;
 
@@ -50,6 +62,15 @@ class EstController {
     @GetMapping("/cacerts")
     ResponseEntity<String> caCertificates() {
         return certificates(PKCS7, issuingCa.chain());
+    }
+
+    /**
+     * RFC 7030 §4.5: what a certificate request must look like, so that clients can choose the right kind of key instead
+     * of being refused. Public, as §4.5 recommends.
+     */
+    @GetMapping("/csrattrs")
+    ResponseEntity<String> requestAttributes() throws IOException {
+        return base64("application/csrattrs", REQUEST_ATTRIBUTES.getEncoded("DER"));
     }
 
     /** RFC 7030 §4.2: a CSR in, the certificate out. */
@@ -80,10 +101,14 @@ class EstController {
     }
 
     private static ResponseEntity<String> certificates(String contentType, List<X509Certificate> certificates) {
+        return base64(contentType, CertificateEncoding.toCertsOnlyCms(certificates));
+    }
+
+    private static ResponseEntity<String> base64(String contentType, byte[] der) {
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_TYPE, contentType)
                 .header("Content-Transfer-Encoding", "base64")
-                .body(Base64.getMimeEncoder().encodeToString(CertificateEncoding.toCertsOnlyCms(certificates)));
+                .body(Base64.getMimeEncoder().encodeToString(der));
     }
 
     @ExceptionHandler
