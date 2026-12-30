@@ -44,7 +44,8 @@ class DenyByDefaultIT {
     private static final Set<String> REFUSAL_TYPES = Set.of(PROBLEMS + "unauthenticated", PROBLEMS + "access-denied");
 
     /** Every deliberate exception to deny by default. Adding one here must be a conscious, reviewed decision. */
-    private static final Set<String> PUBLIC_ENDPOINTS = Set.of("GET /.well-known/est/cacerts"); // ADR-0011
+    private static final Set<String> PUBLIC_ENDPOINTS =
+            Set.of("GET /.well-known/est/cacerts", "GET /.well-known/est/csrattrs"); // ADR-0011
 
     private final HttpClient http = TestHttps.anonymous(TestIssuingCaToken.pki().root);
     private final JsonMapper json = JsonMapper.builder().build();

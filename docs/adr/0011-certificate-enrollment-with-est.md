@@ -72,3 +72,6 @@ servers such as step-ca do.
 
 - **2026-12-30:** the `Idempotency-Key` header is ignored on EST endpoints rather than honoured: the token and public
   key already identify a retry, and EST clients do not send the header.
+- **2026-12-30:** `/csrattrs` is implemented and public. GlobalSign's EST client, used to test interoperability, showed
+  that trust-ca answered `401`, while RFC 7030 §4.5 says servers should not require authentication there. It announces
+  the only accepted kind of request: a P-256 key, with ECDSA and SHA-256. The answer is fixed and reveals nothing secret.
