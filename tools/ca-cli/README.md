@@ -15,6 +15,7 @@ In development the HSM is SoftHSM2. With real hardware, only `--pkcs11-library` 
 | `issuing-request` | trust-ca host, issuing token | Step 1/3: create the issuing CA key and a CSR |
 | `issuing-sign` | offline machine, root token | Step 2/3: sign the issuing CA certificate |
 | `issuing-install` | trust-ca host, issuing token | Step 3/3: store the signed chain next to the key |
+| `root-crl` | offline machine, root token | Sign the root's list of revoked issuing CAs, for a year |
 | `issue-operator` | trust-ca host, issuing token | Certify an operator's key for 7 days |
 
 Options shared by all: `--slot` (the token), `--pin-env VARIABLE` (automation; otherwise the PIN is prompted for) and
@@ -65,6 +66,16 @@ mkdir -p ~/.civicmesh/operator
 openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -subj "/CN=alice" -keyout ~/.civicmesh/operator/alice.key -out ~/.civicmesh/operator/alice.csr
 use_hsm issuing && ca-cli issue-operator --slot $SLOT --name alice --csr ~/.civicmesh/operator/alice.csr --out ~/.civicmesh/operator/alice.crt
 ```
+
+**6. The root's revocation list** ([ADR-0016](../../docs/adr/0016-certificate-revocation.md)), at every yearly ceremony.
+Then set `TRUST_CA_ROOT_CRL` in `.env` to the file's full path and restart trust-ca.
+
+```bash
+use_hsm root && ca-cli root-crl --slot $SLOT --first --out ~/.civicmesh/ca/root-ca-1.crl
+```
+
+Later lists start from the latest one, so that nothing revoked is forgotten: `--previous ~/.civicmesh/ca/root-ca-1.crl`
+instead of `--first`. To revoke an issuing CA, add `--revoke <its certificate> --reason CA_COMPROMISE`.
 
 ## Ceremony log
 

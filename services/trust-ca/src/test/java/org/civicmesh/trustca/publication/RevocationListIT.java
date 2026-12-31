@@ -8,6 +8,8 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.KeyPair;
 import java.security.SecureRandom;
 import java.security.cert.CertPathValidator;
@@ -20,6 +22,7 @@ import java.security.cert.PKIXParameters;
 import java.security.cert.TrustAnchor;
 import java.security.cert.X509CRL;
 import java.security.cert.X509Certificate;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
@@ -30,17 +33,20 @@ import org.bouncycastle.asn1.x500.X500Name;
 import org.civicmesh.pki.CertificateRequests;
 import org.civicmesh.pki.EcCurve;
 import org.civicmesh.pki.KeyPairs;
+import org.civicmesh.pki.RevocationLists;
 import org.civicmesh.trustca.TestDatabase;
 import org.civicmesh.trustca.TestIssuingCaToken;
 import org.civicmesh.trustca.agency.Agency;
 import org.civicmesh.trustca.agency.AgencyRepository;
 import org.civicmesh.trustca.ca.IssuingCa;
+import org.civicmesh.trustca.ca.TestPki;
 import org.civicmesh.trustca.enrollment.EnrollmentService;
 import org.civicmesh.trustca.revocation.RevocationReason;
 import org.civicmesh.trustca.revocation.RevocationService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -82,8 +88,13 @@ class RevocationListIT {
 
     private X509Certificate certificate;
 
+    @TempDir
+    static Path dir;
+
     @DynamicPropertySource
-    static void environment(DynamicPropertyRegistry registry) {
+    static void environment(DynamicPropertyRegistry registry) throws Exception {
+        Path rootCrl = rootCrl();
+        registry.add("civicmesh.trust-ca.root-crl", rootCrl::toString);
         TestDatabase.register(registry);
         TestIssuingCaToken.register(registry);
     }
@@ -105,12 +116,12 @@ class RevocationListIT {
 
     @Test
     void aRelyingPartyAcceptsTheCertificateUntilItIsRevoked() throws Exception {
-        validate(certificate, download());
+        validate(certificate, download("/crl/issuing-ca.crl"));
 
         revoke();
         publisher.publishIfDue();
 
-        assertThatThrownBy(() -> validate(certificate, download()))
+        assertThatThrownBy(() -> validate(certificate, download("/crl/issuing-ca.crl")))
                 .isInstanceOfSatisfying(
                         CertPathValidatorException.class,
                         refused -> assertThat(refused.getReason()).isEqualTo(BasicReason.REVOKED));
@@ -184,23 +195,35 @@ class RevocationListIT {
         assertThat(get(path).statusCode()).isEqualTo(401);
     }
 
+    /** What {@code ca-cli root-crl} creates at a ceremony. */
+    private static Path rootCrl() throws Exception {
+        TestPki pki = TestIssuingCaToken.pki();
+        X509CRL crl = RevocationLists.sign(
+                pki.root, pki.rootKeys.getPrivate(), 1, List.of(), Instant.now(), Duration.ofDays(365), RANDOM);
+        return Files.writeString(dir.resolve("root-ca.crl"), RevocationLists.toPem(crl));
+    }
+
     private void revoke() {
         revocation.revoke(certificate.getSerialNumber(), RevocationReason.KEY_COMPROMISE, false, "alice");
     }
 
-    private X509CRL download() throws Exception {
-        var response = get("/crl/issuing-ca.crl");
+    private X509CRL download(String path) throws Exception {
+        var response = get(path);
         assertThat(response.statusCode()).isEqualTo(200);
         return (X509CRL) CertificateFactory.getInstance("X.509").generateCRL(new ByteArrayInputStream(response.body()));
     }
 
-    /** Throws unless the certificate is valid and the CRL says it was not revoked. */
+    /** Checks the whole chain up to the root, the only certificate a relying party trusts beforehand. */
     private void validate(X509Certificate subject, X509CRL crl) throws Exception {
-        PKIXParameters parameters = new PKIXParameters(Set.of(new TrustAnchor(issuingCa.certificate(), null)));
+        PKIXParameters parameters = new PKIXParameters(Set.of(new TrustAnchor(issuingCa.rootCertificate(), null)));
         parameters.setRevocationEnabled(true);
-        parameters.addCertStore(CertStore.getInstance("Collection", new CollectionCertStoreParameters(List.of(crl))));
+        parameters.addCertStore(CertStore.getInstance(
+                "Collection", new CollectionCertStoreParameters(List.of(crl, download("/crl/root-ca.crl")))));
         CertPathValidator.getInstance("PKIX")
-                .validate(CertificateFactory.getInstance("X.509").generateCertPath(List.of(subject)), parameters);
+                .validate(
+                        CertificateFactory.getInstance("X.509")
+                                .generateCertPath(List.of(subject, issuingCa.certificate())),
+                        parameters);
     }
 
     private long number() {

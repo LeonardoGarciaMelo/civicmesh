@@ -18,8 +18,8 @@ CA token (see [Getting started](../../README.md#getting-started) and the
 | `POST /.well-known/est/simpleenroll` | agency code + token (HTTP Basic) | Exchange a certificate request for a certificate |
 | `POST /.well-known/est/simplereenroll` | the agency's current certificate | Renew: exchange a request with a **new key** for the next certificate |
 
-On a second port, 8080, it serves over plain HTTP the two signed files whose addresses are in every certificate:
-`GET /crl/issuing-ca.crl` and `GET /ca/issuing-ca.crt`.
+On a second port, 8080, it serves over plain HTTP the signed files whose addresses are in the certificates:
+`GET /crl/issuing-ca.crl`, `GET /crl/root-ca.crl` and `GET /ca/issuing-ca.crt`.
 
 `/v1` answers with RFC 9457 problem details; writes accept an `Idempotency-Key`
 ([ADR-0015](../../docs/adr/0015-management-api-idempotency-and-csrf.md)). The `/.well-known/est` endpoints follow EST, RFC 7030

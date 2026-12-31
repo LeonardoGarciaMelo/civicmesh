@@ -12,6 +12,7 @@ import java.security.cert.CertPathValidator;
 import java.security.cert.CertificateFactory;
 import java.security.cert.PKIXParameters;
 import java.security.cert.TrustAnchor;
+import java.security.cert.X509CRL;
 import java.security.cert.X509Certificate;
 import java.time.Duration;
 import java.time.Instant;
@@ -19,6 +20,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.bouncycastle.asn1.pkcs.CertificationRequest;
 import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.pkcs.PKCS10CertificationRequest;
@@ -27,6 +29,7 @@ import org.civicmesh.pki.CertificateRequests;
 import org.civicmesh.pki.EcCurve;
 import org.civicmesh.pki.KeyPairs;
 import org.civicmesh.pki.Pkcs11Token;
+import org.civicmesh.pki.RevocationLists;
 import org.civicmesh.pki.SoftHsm;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -150,6 +153,54 @@ class KeyCeremonyIT {
         assertThat(chain.get(0).getPublicKey()).isEqualTo(keys.getPublic());
         chain.get(0).verify(chain.get(1).getPublicKey());
         assertThat(chain.get(1)).isEqualTo(read(issuingCertificate));
+    }
+
+    // --- the root's revocation list (ADR-0016) -------------------------------------------------------------------
+
+    @Test
+    void theRootListRevokesAnIssuingCaAndRemembersItFromThenOn() throws Exception {
+        succeed(sign(request));
+        Path first = dir.resolve("root-1.crl");
+        Path second = dir.resolve("root-2.crl");
+        Path third = dir.resolve("root-3.crl");
+
+        succeed(rootCrl(first, "--first"));
+        succeed(rootCrl(
+                second,
+                "--previous",
+                first.toString(),
+                "--revoke",
+                issuingCertificate.toString(),
+                "--reason",
+                "CA_COMPROMISE"));
+        succeed(rootCrl(third, "--previous", second.toString()));
+
+        assertThat(readCrl(first).isRevoked(read(issuingCertificate))).isFalse();
+        assertThat(readCrl(second).isRevoked(read(issuingCertificate))).isTrue();
+        assertThat(readCrl(third).isRevoked(read(issuingCertificate))).isTrue();
+        assertThat(RevocationLists.number(readCrl(third))).isEqualTo(3);
+        assertThat(readCrl(third).getNextUpdate().toInstant()).isEqualTo(CEREMONY.plus(Duration.ofDays(365)));
+    }
+
+    @Test
+    void theRootListRefusesToForgetOrToListTheWrongThing() throws Exception {
+        succeed(sign(request));
+        Path out = dir.resolve("root.crl");
+        Path otherRoot = dir.resolve("other-root.crt");
+        succeed(initRoot(SoftHsm.newToken(), otherRoot));
+
+        assertThat(cli.run(ENVIRONMENT, CEREMONY, rootCrl(out)))
+                .as("a usage error")
+                .isEqualTo(2);
+        assertThat(cli.err()).contains("--previous").contains("--first");
+        fail("CRL", rootCrl(out, "--previous", request.toString()));
+        fail(
+                "not issued by this root",
+                rootCrl(out, "--first", "--revoke", otherRoot.toString(), "--reason", "SUPERSEDED"));
+        fail(
+                "cannot revoke itself",
+                rootCrl(out, "--first", "--revoke", rootCertificate.toString(), "--reason", "SUPERSEDED"));
+        assertThat(out).doesNotExist();
     }
 
     // --- mistakes and attacks ------------------------------------------------------------------------------------
@@ -312,6 +363,18 @@ class KeyCeremonyIT {
             "--out",
             issuingCertificate.toString()
         };
+    }
+
+    private String[] rootCrl(Path out, String... options) {
+        return Stream.concat(
+                        Stream.of("root-crl", "--slot", "" + rootSlot, "--pin-env", "PIN", "--out", out.toString()),
+                        Stream.of(options))
+                .toArray(String[]::new);
+    }
+
+    /** Also checks that the root signed it. */
+    private X509CRL readCrl(Path file) throws Exception {
+        return RevocationLists.read(Files.readAllBytes(file), read(rootCertificate));
     }
 
     private String[] install(Path root) {

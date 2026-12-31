@@ -39,12 +39,22 @@ and its publication through a CRL. OCSP is added with step 1.7c.
 - It is served, with the issuing CA's certificate, on a **second port over plain HTTP** (8080 by default), as ADR-0009
   requires. Every other request without TLS is refused.
 
+**The root CA's CRL** covers the issuing CA's certificate and is signed offline, with `ca-cli root-crl`, at a key ceremony.
+
+- It is valid for **one year**, as long as an issuing CA certificate, because the root leaves its safe once a year.
+- The offline machine keeps no records: each list is made from the previous one, and the tool demands either that file or
+  an explicit `--first`. Forgetting it would silently bring a revoked CA back.
+- trust-ca publishes the file next to its own CRL. It refuses to start with a list the root did not sign, or one that
+  revokes its own issuing CA. A missing or expired list is only logged: renewals and revocations must keep working.
+
 ## Consequences
 
 - A relying party that uses the CRL may accept a revoked certificate until its copy expires, at most 2 hours. OCSP will
   shorten this.
 - If trust-ca is down for more than 1.5 hours the CRL may expire, and relying parties must then refuse every certificate.
-- The issuing CA certificate names its own CRL, signed by the offline root. It is not published yet.
+- An expired root CRL makes relying parties refuse every certificate. trust-ca warns every day of its last 30 days.
+- Revoking an issuing CA needs an extra ceremony, and relying parties may hold the old root CRL for up to a year. In that
+  emergency every agency must be told to fetch the new list. OCSP does not help: a responder covers its own CA.
 - The CRL address does not say which issuing CA key signed it. Before the yearly ceremony replaces that key, certificates
   must get an address per CA, or the old ones could no longer be checked.
 - Revoking an agency's compromised certificate cuts it off until it enrolls again, also if it renewed legitimately in

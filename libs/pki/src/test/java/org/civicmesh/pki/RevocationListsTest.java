@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.SecureRandom;
 import java.security.cert.CRLReason;
@@ -54,6 +55,33 @@ class RevocationListsTest {
         KeyPair other = KeyPairs.generate(EcCurve.P384, RANDOM);
 
         assertThatThrownBy(() -> sign(other, List.of())).isInstanceOf(PkiException.class);
+    }
+
+    @Test
+    void whatIsReadBackIsWhatWasSigned() {
+        var entries = List.of(
+                new RevocationLists.Entry(BigInteger.TEN, NOW, 2), new RevocationLists.Entry(BigInteger.TWO, NOW, 9));
+
+        X509CRL read = RevocationLists.read(
+                RevocationLists.toPem(sign(keys, entries)).getBytes(StandardCharsets.US_ASCII), ca);
+
+        assertThat(RevocationLists.entries(read)).containsExactlyInAnyOrderElementsOf(entries);
+        assertThat(RevocationLists.number(read)).isEqualTo(7);
+        assertThat(RevocationLists.entries(sign(keys, List.of()))).isEmpty();
+    }
+
+    @Test
+    void aListFromAnImpostorWithTheSameNameIsRefused() throws Exception {
+        KeyPair other = KeyPairs.generate(EcCurve.P384, RANDOM);
+        X509Certificate impostor = RootCaCertificates.selfSign(other, "Test CA", NOW, RANDOM);
+        byte[] forged = RevocationLists.sign(impostor, other.getPrivate(), 8, List.of(), NOW, LIFETIME, RANDOM)
+                .getEncoded();
+
+        assertThatThrownBy(() -> RevocationLists.read(forged, ca))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("not signed by");
+        assertThatThrownBy(() -> RevocationLists.read("junk".getBytes(StandardCharsets.US_ASCII), ca))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     private X509CRL sign(KeyPair signer, List<RevocationLists.Entry> entries) {

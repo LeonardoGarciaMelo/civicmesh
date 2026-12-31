@@ -39,6 +39,8 @@ civicmesh:
   trust-ca:
     # A second port, plain HTTP, serving only signed public files: the CRL and the CA certificate (ADR-0016).
     pki-port: ${TRUST_CA_PKI_PORT:8080}
+    # The root CA's revocation list, signed at a key ceremony ('ca-cli root-crl') and published on the port above.
+    root-crl: ${TRUST_CA_ROOT_CRL:}
     # DNS names in the HTTPS certificate: how clients reach this service.
     server-names: ${TRUST_CA_SERVER_NAMES:ca.civicmesh.test,localhost}
     issuing-ca:
