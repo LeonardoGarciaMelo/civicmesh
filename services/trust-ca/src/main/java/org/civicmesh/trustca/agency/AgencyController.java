@@ -8,7 +8,6 @@ import jakarta.validation.constraints.Size;
 import java.net.URI;
 import java.security.Principal;
 import java.time.Clock;
-import java.time.Instant;
 import org.civicmesh.problem.CommonProblemType;
 import org.civicmesh.problem.ProblemException;
 import org.civicmesh.trustca.TrustCaProblemType;
@@ -39,13 +38,6 @@ class AgencyController {
 
             @NotBlank @Size(max = Agency.DISPLAY_NAME_MAX_LENGTH)
             String displayName) {}
-
-    record AgencyView(String code, String displayName, AgencyStatus status, Instant createdAt) {
-
-        static AgencyView of(Agency agency) {
-            return new AgencyView(agency.code(), agency.displayName(), agency.status(), agency.createdAt());
-        }
-    }
 
     private final AgencyRepository agencies;
     private final IdempotentRequests idempotent;

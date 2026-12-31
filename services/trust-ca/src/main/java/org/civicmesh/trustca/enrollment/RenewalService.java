@@ -13,6 +13,7 @@ import org.civicmesh.trustca.agency.AgencyStatus;
 import org.civicmesh.trustca.certificate.AgencyCertificateIssuer;
 import org.civicmesh.trustca.certificate.IssuedCertificate;
 import org.civicmesh.trustca.certificate.IssuedCertificateRepository;
+import org.civicmesh.trustca.revocation.RevocationService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,16 +24,19 @@ public class RenewalService {
     private final AgencyRepository agencies;
     private final IssuedCertificateRepository certificates;
     private final AgencyCertificateIssuer issuer;
+    private final RevocationService revocation;
     private final Clock clock;
 
     RenewalService(
             AgencyRepository agencies,
             IssuedCertificateRepository certificates,
             AgencyCertificateIssuer issuer,
+            RevocationService revocation,
             Clock clock) {
         this.agencies = agencies;
         this.certificates = certificates;
         this.issuer = issuer;
+        this.revocation = revocation;
         this.clock = clock;
     }
 
@@ -61,11 +65,16 @@ public class RenewalService {
         Agency agency = agencies.findByIdForShare(recorded.agencyId())
                 .filter(found -> found.status() == AgencyStatus.ACTIVE)
                 .orElseThrow(RenewalRefusedException::new);
+        // Checked after locking the agency: a revocation in progress has either finished by now or will wait for us.
+        if (revocation.isRevoked(serialNumber)) {
+            throw new RenewalRefusedException();
+        }
         PublicKey newKey = CertificateRequests.verifiedPublicKey(request, EndEntityCertificates.KEY_CURVE);
 
         return certificates
                 .findByPublicKeySha256(IssuedCertificate.publicKeySha256(newKey))
                 .filter(issued -> serialNumber.equals(issued.renewedFrom()))
+                .filter(issued -> !revocation.isRevoked(issued.serialNumber()))
                 .map(IssuedCertificate::certificate)
                 .orElseGet(() -> issuer.renew(agency, newKey, serialNumber));
     }

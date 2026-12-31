@@ -20,6 +20,16 @@ public interface AgencyRepository extends JpaRepository<Agency, UUID> {
     @Query("select a from Agency a where a.code = :code")
     Optional<Agency> findByCodeForShare(String code);
 
+    /** Holds an exclusive lock until the transaction ends: no certificate is being issued to the agency meanwhile. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Agency a where a.code = :code")
+    Optional<Agency> findByCodeForUpdate(String code);
+
+    /** As {@link #findByCodeForUpdate}, by identifier. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Agency a where a.id = :id")
+    Optional<Agency> findByIdForUpdate(UUID id);
+
     /** As {@link #findByCodeForShare}, by identifier. */
     @Lock(LockModeType.PESSIMISTIC_READ)
     @Query("select a from Agency a where a.id = :id")

@@ -9,6 +9,10 @@ CA token (see [Getting started](../../README.md#getting-started) and the
 | `POST /v1/agencies` | operator certificate | Register an agency |
 | `GET /v1/agencies/{code}` | operator certificate | Show an agency |
 | `POST /v1/agencies/{code}/enrollment-tokens` | operator certificate | Create a one-time enrollment token, valid for 4 hours |
+| `GET /v1/agencies/{code}/certificates` | operator certificate | List an agency's unexpired certificates |
+| `POST /v1/agencies/{code}/suspension` | operator certificate | Suspend an agency and revoke all its certificates |
+| `DELETE /v1/agencies/{code}/suspension` | operator certificate | Let it enroll again, with a new token |
+| `POST /v1/certificates/{serial}/revocation` | operator certificate | Revoke one certificate |
 | `GET /.well-known/est/cacerts` | anyone | Download the CA certificates |
 | `GET /.well-known/est/csrattrs` | anyone | What a certificate request must look like: a P-256 key, SHA-256 |
 | `POST /.well-known/est/simpleenroll` | agency code + token (HTTP Basic) | Exchange a certificate request for a certificate |
@@ -75,3 +79,22 @@ openssl x509 -in agency-new.crt -noout -subject -serial -dates
 
 Every renewal needs a new key: asking again with a key that already has a certificate answers `409`. Repeating the very
 same request is safe and returns the same certificate.
+
+## Revoking
+
+Rules and reasons are in [ADR-0016](../../docs/adr/0016-certificate-revocation.md). Find the serial number, then revoke:
+
+```bash
+cd ~/.civicmesh
+curl --cacert ca/root-ca.crt --cert operator/alice.crt --key operator/alice.key https://localhost:8443/v1/agencies/traffic-department/certificates
+curl --cacert ca/root-ca.crt --cert operator/alice.crt --key operator/alice.key --json '{"reason": "SUPERSEDED"}' https://localhost:8443/v1/certificates/SERIAL/revocation
+```
+
+`KEY_COMPROMISE` also revokes every certificate renewed from that one. To cut an agency off completely, suspend it:
+
+```bash
+curl --cacert ca/root-ca.crt --cert operator/alice.crt --key operator/alice.key --json '{"reason": "PRIVILEGE_WITHDRAWN"}' https://localhost:8443/v1/agencies/traffic-department/suspension
+curl --cacert ca/root-ca.crt --cert operator/alice.crt --key operator/alice.key -X DELETE https://localhost:8443/v1/agencies/traffic-department/suspension
+```
+
+For an operator's certificate, whose serial number is in the ceremony log, add `"unrecorded": true`.

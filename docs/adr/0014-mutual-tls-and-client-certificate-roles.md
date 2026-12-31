@@ -27,7 +27,7 @@ do.
 ## Consequences
 
 - Clients need the root certificate as their trust anchor (`curl --cacert root-ca.crt`).
-- Revocation is **not checked yet**: until step 1.7, a stolen operator certificate works until it expires (7 days).
+- Revocation was not checked at first; since ADR-0016, trust-ca refuses revoked certificates at every request.
 - Certificates issued by `ca-cli` and trust-ca's own server certificates are not in the `issued_certificate` table,
   which only holds agencies'. Step 1.7 must cover them; meanwhile their serials are in the ceremony log and service log.
 - If TLS is ever terminated by a proxy in front of trust-ca (phase 8), the proxy must pass TLS through: a client

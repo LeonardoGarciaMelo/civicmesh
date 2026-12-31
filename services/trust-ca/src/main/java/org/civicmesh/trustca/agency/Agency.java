@@ -80,7 +80,7 @@ public class Agency {
         this.displayName = requireValidDisplayName(newDisplayName);
     }
 
-    /** A suspended agency keeps its certificates until they expire or are revoked, but cannot obtain new ones. */
+    /** A suspended agency cannot obtain certificates. The ones it has are revoked by {@code SuspensionService}. */
     public void suspend() {
         if (status == AgencyStatus.SUSPENDED) {
             throw new IllegalStateException("Agency " + code + " is already suspended.");
