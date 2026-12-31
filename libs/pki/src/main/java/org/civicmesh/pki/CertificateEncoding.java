@@ -66,6 +66,21 @@ public final class CertificateEncoding {
     }
 
     /**
+     * The certificates of such a message, in no particular order: it is a set.
+     *
+     * @throws IllegalArgumentException if it is not one
+     */
+    public static List<X509Certificate> fromCertsOnlyCms(byte[] der) {
+        try {
+            return CertificateFactory.getInstance("X.509").generateCertificates(new ByteArrayInputStream(der)).stream()
+                    .map(X509Certificate.class::cast)
+                    .toList();
+        } catch (CertificateException e) {
+            throw new IllegalArgumentException("Not a set of certificates in CMS format.", e);
+        }
+    }
+
+    /**
      * SHA-256 over the DER encoding, as {@code AB:CD:...} — the same value {@code openssl x509 -fingerprint -sha256}
      * prints. Whoever installs the root certificate compares this value with the one recorded at the key ceremony.
      */

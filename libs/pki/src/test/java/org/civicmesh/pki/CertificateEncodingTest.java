@@ -1,6 +1,7 @@
 package org.civicmesh.pki;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
@@ -10,6 +11,7 @@ import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.List;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -37,6 +39,15 @@ class CertificateEncodingTest {
     @Test
     void pemContainsNoPrivateKey() {
         assertThat(CertificateEncoding.toPem(certificate)).doesNotContain("PRIVATE KEY");
+    }
+
+    @Test
+    void cmsRoundTrips() {
+        byte[] cms = CertificateEncoding.toCertsOnlyCms(List.of(certificate));
+
+        assertThat(CertificateEncoding.fromCertsOnlyCms(cms)).containsExactly(certificate);
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> CertificateEncoding.fromCertsOnlyCms(new byte[] {0x30, 1, 2}));
     }
 
     @Test

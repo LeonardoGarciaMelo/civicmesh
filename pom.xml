@@ -27,6 +27,7 @@
         <module>libs/problem-details</module>
         <module>libs/pki</module>
         <module>services/trust-ca</module>
+        <module>services/security-server</module>
         <module>tools/ca-cli</module>
     </modules>
 

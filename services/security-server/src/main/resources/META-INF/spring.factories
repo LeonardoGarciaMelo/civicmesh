@@ -1,0 +1,2 @@
+org.springframework.boot.diagnostics.FailureAnalyzer=\
+org.civicmesh.securityserver.identity.InvalidIdentityFailureAnalyzer
