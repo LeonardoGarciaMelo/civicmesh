@@ -79,5 +79,5 @@ servers such as step-ca do.
   certificate asking for the same new key gets the same answer, so a lost response can be retried. The expiry is checked
   on every request, because TLS only checks it when the connection opens. Only the certificate counts there, and only the
   token on `/simpleenroll`. A certificate may be renewed more than once, with different keys: an agency that loses a new
-  key before installing it can try again. A thief with a valid key could therefore keep renewing until step 1.7 adds
-  revocation; until then, only suspending the agency stops it.
+  key before installing it can try again. A thief with a valid key could therefore keep renewing until the certificate is
+  revoked, which also revokes what was renewed from it (ADR-0016).

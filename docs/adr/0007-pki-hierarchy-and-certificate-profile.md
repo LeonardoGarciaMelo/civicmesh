@@ -43,7 +43,7 @@ Root CA (offline)          ECDSA P-384, self-signed, 10 years
  └─ Issuing CA (online)    ECDSA P-384, signed by root, 1 year, runs inside trust-ca
      ├─ Agency certificate      ECDSA P-256, 24 hours
      ├─ Operator certificate    ECDSA P-256, 7 days (see ADR-0008)
-     └─ OCSP responder cert     ECDSA P-256, short-lived (profile fixed in step 1.7)
+     └─ OCSP responder cert     ECDSA P-256, 24 hours (see ADR-0016)
 ```
 
 - The **root CA** key never touches a running service. It is generated and used only by an offline command-line

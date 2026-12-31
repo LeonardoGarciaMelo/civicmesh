@@ -51,6 +51,7 @@ class EnrollmentApiIT {
     private final JsonMapper json = JsonMapper.builder().build();
     private final HttpClient agency = TestHttps.anonymous(ROOT);
     private HttpClient operator;
+    private X509Certificate operatorCertificate;
 
     @LocalServerPort
     private int port;
@@ -78,12 +79,14 @@ class EnrollmentApiIT {
                 PkiEndpoints.under(URI.create("http://pki.civicmesh.test")),
                 Instant.now(),
                 RANDOM);
+        operatorCertificate = badge;
         operator = TestHttps.withCertificate(ROOT, keys.getPrivate(), badge, issuingCa.certificate());
     }
 
     @AfterEach
     void cleanUp() {
-        jdbc.sql("TRUNCATE agency, idempotency_record CASCADE").update();
+        jdbc.sql("TRUNCATE agency, idempotency_record, certificate_revocation CASCADE")
+                .update();
     }
 
     // --- the whole story -----------------------------------------------------------------------------------------
@@ -276,6 +279,77 @@ class EnrollmentApiIT {
                         .statusCode())
                 .as("a token still works while a certificate is presented")
                 .isEqualTo(200);
+    }
+
+    // --- revocation (ADR-0016) -------------------------------------------------------------------------------------
+
+    @Test
+    void anOperatorFindsAndRevokesACertificateWhichStopsWorkingAtOnce() throws Exception {
+        String token = registerAndCreateToken();
+        KeyPair keys = newKeys();
+        X509Certificate issued =
+                certificates(enroll("traffic-department", token, csr(keys))).getFirst();
+        HttpClient withCertificate =
+                TestHttps.withCertificate(ROOT, keys.getPrivate(), issued, issuingCa.certificate());
+        assertThat(send(withCertificate, renewal(csr(newKeys()))).statusCode()).isEqualTo(200);
+
+        JsonNode listed = json.readTree(send(
+                        operator,
+                        request(AGENCIES + "/traffic-department/certificates").GET())
+                .body());
+        String serial = listed.get(1).get("serialNumber").asString();
+        assertThat(serial).isEqualToIgnoringCase(issued.getSerialNumber().toString(16));
+        assertThat(listed.get(0).get("renewedFrom").asString()).isEqualTo(serial);
+
+        String path = "/v1/certificates/" + serial + "/revocation";
+        HttpResponse<String> revoked = post(operator, path, "{\"reason\": \"KEY_COMPROMISE\"}", "key-1");
+
+        assertThat(revoked.statusCode()).as(revoked.body()).isEqualTo(200);
+        assertThat(json.readTree(revoked.body()).get("serialNumbers").size()).isEqualTo(2);
+        assertThat(post(operator, path, "{\"reason\": \"KEY_COMPROMISE\"}", "key-1")
+                        .body())
+                .isEqualTo(revoked.body());
+        assertProblem(post(operator, path, "{\"reason\": \"KEY_COMPROMISE\"}"), 409, "certificate-already-revoked");
+        // The same, still open, connection.
+        assertThat(send(withCertificate, renewal(csr(newKeys()))).statusCode()).isEqualTo(403);
+    }
+
+    @Test
+    void aRevokedOperatorIsLockedOutAtOnce() throws Exception {
+        String path =
+                "/v1/certificates/" + operatorCertificate.getSerialNumber().toString(16) + "/revocation";
+        assertProblem(post(operator, path, "{\"reason\": \"KEY_COMPROMISE\"}"), 404, "not-found");
+
+        assertThat(post(operator, path, "{\"reason\": \"KEY_COMPROMISE\", \"unrecorded\": true}")
+                        .statusCode())
+                .isEqualTo(200);
+
+        assertProblem(send(operator, request(AGENCIES + "/x").GET()), 401, "unauthenticated");
+    }
+
+    @Test
+    void anOperatorSuspendsAndReactivatesAnAgency() throws Exception {
+        String token = registerAndCreateToken();
+        enroll("traffic-department", token, csr(newKeys()));
+        String path = AGENCIES + "/traffic-department/suspension";
+
+        HttpResponse<String> suspended = post(operator, path, "{\"reason\": \"PRIVILEGE_WITHDRAWN\"}");
+
+        assertThat(suspended.statusCode()).as(suspended.body()).isEqualTo(200);
+        assertThat(json.readTree(suspended.body()).get("revokedCertificates").size())
+                .isEqualTo(1);
+        assertProblem(post(operator, TOKENS, ""), 409, "agency-suspended");
+        assertThat(field(send(operator, request(path).DELETE()), "status")).isEqualTo("ACTIVE");
+        assertThat(post(operator, TOKENS, "").statusCode()).isEqualTo(201);
+    }
+
+    @Test
+    void malformedRevocationsAreRefused() throws Exception {
+        assertProblem(
+                post(operator, "/v1/certificates/XYZ/revocation", "{\"reason\": \"SUPERSEDED\"}"),
+                400,
+                "malformed-request");
+        assertProblem(post(operator, "/v1/certificates/1/revocation", "{}"), 400, "validation-failed");
     }
 
     // --- helpers -------------------------------------------------------------------------------------------------

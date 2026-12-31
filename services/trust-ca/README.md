@@ -1,6 +1,6 @@
 # trust-ca — the certificate authority service
 
-Registers agencies and issues their certificates. It serves HTTPS only, on port 8443, and needs PostgreSQL and an issuing
+Registers agencies and issues their certificates. It serves HTTPS on port 8443, and needs PostgreSQL and an issuing
 CA token (see [Getting started](../../README.md#getting-started) and the
 [key ceremony](../../tools/ca-cli/README.md)).
 
@@ -9,10 +9,17 @@ CA token (see [Getting started](../../README.md#getting-started) and the
 | `POST /v1/agencies` | operator certificate | Register an agency |
 | `GET /v1/agencies/{code}` | operator certificate | Show an agency |
 | `POST /v1/agencies/{code}/enrollment-tokens` | operator certificate | Create a one-time enrollment token, valid for 4 hours |
+| `GET /v1/agencies/{code}/certificates` | operator certificate | List an agency's unexpired certificates |
+| `POST /v1/agencies/{code}/suspension` | operator certificate | Suspend an agency and revoke all its certificates |
+| `DELETE /v1/agencies/{code}/suspension` | operator certificate | Let it enroll again, with a new token |
+| `POST /v1/certificates/{serial}/revocation` | operator certificate | Revoke one certificate |
 | `GET /.well-known/est/cacerts` | anyone | Download the CA certificates |
 | `GET /.well-known/est/csrattrs` | anyone | What a certificate request must look like: a P-256 key, SHA-256 |
 | `POST /.well-known/est/simpleenroll` | agency code + token (HTTP Basic) | Exchange a certificate request for a certificate |
 | `POST /.well-known/est/simplereenroll` | the agency's current certificate | Renew: exchange a request with a **new key** for the next certificate |
+
+On a second port, 8080, it serves over plain HTTP what the addresses in the certificates point to, all of it signed:
+`GET /crl/issuing-ca.crl`, `GET /crl/root-ca.crl`, `GET /ca/issuing-ca.crt` and the OCSP responder, `/ocsp`.
 
 `/v1` answers with RFC 9457 problem details; writes accept an `Idempotency-Key`
 ([ADR-0015](../../docs/adr/0015-management-api-idempotency-and-csrf.md)). The `/.well-known/est` endpoints follow EST, RFC 7030
@@ -75,3 +82,36 @@ openssl x509 -in agency-new.crt -noout -subject -serial -dates
 
 Every renewal needs a new key: asking again with a key that already has a certificate answers `409`. Repeating the very
 same request is safe and returns the same certificate.
+
+## Revoking
+
+Rules and reasons are in [ADR-0016](../../docs/adr/0016-certificate-revocation.md). Find the serial number, then revoke:
+
+```bash
+cd ~/.civicmesh
+curl --cacert ca/root-ca.crt --cert operator/alice.crt --key operator/alice.key https://localhost:8443/v1/agencies/traffic-department/certificates
+curl --cacert ca/root-ca.crt --cert operator/alice.crt --key operator/alice.key --json '{"reason": "SUPERSEDED"}' https://localhost:8443/v1/certificates/SERIAL/revocation
+```
+
+`KEY_COMPROMISE` also revokes every certificate renewed from that one. To cut an agency off completely, suspend it:
+
+```bash
+curl --cacert ca/root-ca.crt --cert operator/alice.crt --key operator/alice.key --json '{"reason": "PRIVILEGE_WITHDRAWN"}' https://localhost:8443/v1/agencies/traffic-department/suspension
+curl --cacert ca/root-ca.crt --cert operator/alice.crt --key operator/alice.key -X DELETE https://localhost:8443/v1/agencies/traffic-department/suspension
+```
+
+For an operator's certificate, whose serial number is in the ceremony log, add `"unrecorded": true`.
+
+Within a minute the serial number appears in the published list. This checks the list's signature, then prints it:
+
+```bash
+curl -s http://localhost:8080/ca/issuing-ca.crt | openssl x509 -inform DER -out ca/issuing-ca-published.crt
+curl -s http://localhost:8080/crl/issuing-ca.crl | openssl crl -inform DER -CAfile ca/issuing-ca-published.crt -noout -text
+```
+
+OCSP answers about one certificate, without the wait. The answer is `good`, `revoked`, or `unknown` for a certificate that
+is not in trust-ca's records, such as an operator's:
+
+```bash
+openssl ocsp -issuer ca/issuing-ca-published.crt -CAfile ca/issuing-ca-published.crt -partial_chain -cert agency/agency.crt -url http://localhost:8080/ocsp
+```

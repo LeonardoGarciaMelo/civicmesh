@@ -1,0 +1,12 @@
+# Merged over the real application.yaml. Spring keeps the application of every test class running until the end, so what
+# each one holds adds up.
+spring:
+  datasource:
+    hikari:
+      # Give idle connections back: by default each application keeps 10, and PostgreSQL allows 100 in all.
+      minimum-idle: 0
+      idle-timeout: 10000 # milliseconds, the shortest allowed
+civicmesh:
+  trust-ca:
+    # A free port for each.
+    pki-port: 0

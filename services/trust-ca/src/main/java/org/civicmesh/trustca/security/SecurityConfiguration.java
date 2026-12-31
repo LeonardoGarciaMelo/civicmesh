@@ -16,11 +16,14 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.firewall.FirewalledRequest;
+import org.springframework.security.web.firewall.HttpFirewall;
+import org.springframework.security.web.firewall.StrictHttpFirewall;
 
 /**
  * Deny-by-default security baseline (rule 2, ADR-0006).
  *
- * <p>Only the health probes and EST's public information are open to anyone. The management API ({@code /v1}) is for operators,
+ * <p>Only the health probes, EST's public information and, over plain HTTP, the CRLs, OCSP and CA certificate are open to anyone. The management API ({@code /v1}) is for operators,
  * identified by their client certificate (ADR-0014). Every other request — including paths that do not exist, so that an anonymous caller cannot
  * even discover which endpoints exist — is refused.
  */
@@ -34,6 +37,59 @@ class SecurityConfiguration {
 
     /** RFC 7030 §4.1.2 and §4.5: neither should require authentication. */
     private static final String[] PUBLIC_EST_INFORMATION = {"/.well-known/est/cacerts", "/.well-known/est/csrattrs"};
+
+    /** The addresses written into every certificate for whoever checks it. */
+    private static final String[] PKI_PUBLICATION = {"/crl/issuing-ca.crl", "/crl/root-ca.crl", "/ca/issuing-ca.crt"};
+
+    /**
+     * Spring Security's strict firewall rejects addresses with an encoded slash, a trick used to get around path rules.
+     * OCSP needs them (RFC 6960 appendix A.1), so they are let through for that one path of the plain HTTP port.
+     */
+    @Bean
+    HttpFirewall httpFirewall() {
+        StrictHttpFirewall strict = new StrictHttpFirewall();
+        StrictHttpFirewall ocsp = new StrictHttpFirewall();
+        ocsp.setAllowUrlEncodedSlash(true);
+        ocsp.setAllowUrlEncodedDoubleSlash(true);
+        ocsp.setAllowUrlEncodedPercent(true); // Tomcat leaves %2F as it is, so the decoded path has a percent sign
+        return new HttpFirewall() {
+            @Override
+            public FirewalledRequest getFirewalledRequest(HttpServletRequest request) {
+                boolean isOcsp = !request.isSecure() && request.getRequestURI().startsWith("/ocsp/");
+                return (isOcsp ? ocsp : strict).getFirewalledRequest(request);
+            }
+
+            @Override
+            public HttpServletResponse getFirewalledResponse(HttpServletResponse response) {
+                return strict.getFirewalledResponse(response);
+            }
+        };
+    }
+
+    /**
+     * The port without TLS (ADR-0016): signed, public information and nothing else, whatever the caller presents. Comes
+     * first, so that no other rule can ever apply to an unencrypted request.
+     */
+    @Bean
+    @Order(0)
+    SecurityFilterChain plainHttpSecurityFilterChain(HttpSecurity http, ProblemDetailsSecurityHandlers problemHandlers)
+            throws Exception {
+        http.securityMatcher(request -> !request.isSecure())
+                .authorizeHttpRequests(authorize -> authorize
+                        .requestMatchers(HttpMethod.GET, PKI_PUBLICATION)
+                        .permitAll()
+                        .requestMatchers(HttpMethod.GET, "/ocsp/**")
+                        .permitAll()
+                        .requestMatchers(HttpMethod.POST, "/ocsp")
+                        .permitAll()
+                        .anyRequest()
+                        .denyAll())
+                .csrf(csrf -> csrf.requireCsrfProtectionMatcher(SecurityConfiguration::isCrossSiteWrite))
+                .exceptionHandling(exceptions ->
+                        exceptions.authenticationEntryPoint(problemHandlers).accessDeniedHandler(problemHandlers))
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
+        return http.build();
+    }
 
     private static final String EST_RENEWAL = "/.well-known/est/simplereenroll";
 

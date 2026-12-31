@@ -24,3 +24,4 @@ Format: a lightweight [MADR](https://adr.github.io/madr/). Copy [template.md](te
 | [0013](0013-ca-keys-in-pkcs11-tokens.md) | CA private keys in PKCS #11 tokens (SoftHSM2 in development) | Accepted |
 | [0014](0014-mutual-tls-and-client-certificate-roles.md) | Mutual TLS and client certificate roles in trust-ca | Accepted |
 | [0015](0015-management-api-idempotency-and-csrf.md) | Management API: idempotency and cross-site requests | Accepted |
+| [0016](0016-certificate-revocation.md) | Certificate revocation | Accepted |

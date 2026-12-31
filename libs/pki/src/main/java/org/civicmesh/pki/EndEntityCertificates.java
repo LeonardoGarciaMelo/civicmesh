@@ -11,6 +11,8 @@ import java.time.Instant;
 import java.util.Date;
 import java.util.List;
 import java.util.regex.Pattern;
+import org.bouncycastle.asn1.DERNull;
+import org.bouncycastle.asn1.ocsp.OCSPObjectIdentifiers;
 import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.asn1.x509.BasicConstraints;
 import org.bouncycastle.asn1.x509.ExtendedKeyUsage;
@@ -24,6 +26,7 @@ import org.bouncycastle.cert.jcajce.JcaX509CertificateHolder;
 import org.bouncycastle.cert.jcajce.JcaX509ExtensionUtils;
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
 import org.bouncycastle.operator.OperatorCreationException;
+import org.jspecify.annotations.Nullable;
 
 /**
  * End-entity certificates — the ones that are not CAs — issued by the issuing CA (ADR-0007).
@@ -33,6 +36,7 @@ import org.bouncycastle.operator.OperatorCreationException;
  *       name {@code <code>.agencies.civicmesh.test} in the Subject Alternative Name.
  *   <li><b>Operator</b>: 7 days (people take weekends off, ADR-0008), TLS client only, no DNS name.
  *   <li><b>Service</b>: 24 hours, TLS server only, for platform services such as trust-ca itself.
+ *   <li><b>OCSP responder</b>: 24 hours, only good for signing answers about other certificates (ADR-0016).
  * </ul>
  *
  * The subject always comes from the caller (the trust-ca registry), never from a CSR.
@@ -135,6 +139,29 @@ public final class EndEntityCertificates {
                 random);
     }
 
+    /**
+     * Lets a key answer revocation questions on behalf of the issuing CA, whose own key is then not used for every answer
+     * (RFC 6960 §4.2.2.2, "delegated responder").
+     *
+     * <p>Marked {@code ocsp-nocheck}: relying parties do not check this certificate's own revocation, which would mean
+     * asking the responder about itself. A short lifetime makes up for it.
+     */
+    public static X509Certificate ocspResponder(
+            X509Certificate issuer, PrivateKey issuerKey, PublicKey subjectKey, Instant now, SecureRandom random) {
+        return issue(
+                issuer,
+                issuerKey,
+                subjectKey,
+                DistinguishedNames.service("OCSP Responder"),
+                SERVICE_LIFETIME,
+                new KeyPurposeId[] {KeyPurposeId.id_kp_OCSPSigning},
+                List.of(),
+                null,
+                now,
+                random);
+    }
+
+    /** @param endpoints where to check the certificate, or null for an OCSP responder's, which is not checked */
     private static X509Certificate issue(
             X509Certificate issuer,
             PrivateKey issuerKey,
@@ -143,7 +170,7 @@ public final class EndEntityCertificates {
             Duration lifetime,
             KeyPurposeId[] purposes,
             List<String> dnsNames,
-            PkiEndpoints endpoints,
+            @Nullable PkiEndpoints endpoints,
             Instant now,
             SecureRandom random) {
         if (EcCurve.of(subjectKey) != KEY_CURVE) {
@@ -170,15 +197,19 @@ public final class EndEntityCertificates {
                             false,
                             new JcaX509ExtensionUtils().createSubjectKeyIdentifier(subjectKey))
                     .addExtension(
-                            Extension.authorityKeyIdentifier, false, ProfileExtensions.authorityKeyIdentifier(issuer))
-                    .addExtension(
-                            Extension.cRLDistributionPoints,
-                            false,
-                            ProfileExtensions.crlDistributionPoint(endpoints.crl()))
-                    .addExtension(
-                            Extension.authorityInfoAccess,
-                            false,
-                            ProfileExtensions.authorityInformationAccess(endpoints.ocsp(), endpoints.caIssuers()));
+                            Extension.authorityKeyIdentifier, false, ProfileExtensions.authorityKeyIdentifier(issuer));
+            if (endpoints == null) {
+                builder.addExtension(OCSPObjectIdentifiers.id_pkix_ocsp_nocheck, false, DERNull.INSTANCE);
+            } else {
+                builder.addExtension(
+                        Extension.cRLDistributionPoints,
+                        false,
+                        ProfileExtensions.crlDistributionPoint(endpoints.crl()));
+                builder.addExtension(
+                        Extension.authorityInfoAccess,
+                        false,
+                        ProfileExtensions.authorityInformationAccess(endpoints.ocsp(), endpoints.caIssuers()));
+            }
             if (!dnsNames.isEmpty()) {
                 // TLS clients verify the server's identity against the SAN only, never the CN (RFC 9525).
                 GeneralName[] names = dnsNames.stream()

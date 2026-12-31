@@ -23,6 +23,7 @@ import org.civicmesh.trustca.agency.AgencyStatus;
 import org.civicmesh.trustca.certificate.AgencyCertificateIssuer;
 import org.civicmesh.trustca.certificate.IssuedCertificate;
 import org.civicmesh.trustca.certificate.IssuedCertificateRepository;
+import org.civicmesh.trustca.revocation.RevocationService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,6 +38,7 @@ public class EnrollmentService {
     private final EnrollmentTokenRepository tokens;
     private final IssuedCertificateRepository certificates;
     private final AgencyCertificateIssuer issuer;
+    private final RevocationService revocation;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
@@ -45,11 +47,13 @@ public class EnrollmentService {
             EnrollmentTokenRepository tokens,
             IssuedCertificateRepository certificates,
             AgencyCertificateIssuer issuer,
+            RevocationService revocation,
             Clock clock) {
         this.agencies = agencies;
         this.tokens = tokens;
         this.certificates = certificates;
         this.issuer = issuer;
+        this.revocation = revocation;
         this.clock = clock;
     }
 
@@ -103,6 +107,7 @@ public class EnrollmentService {
                 .findByEnrollmentTokenId(token.id())
                 .filter(issued -> now.isBefore(token.expiresAt()))
                 .filter(issued -> Arrays.equals(issued.publicKeySha256(), IssuedCertificate.publicKeySha256(publicKey)))
+                .filter(issued -> !revocation.isRevoked(issued.serialNumber()))
                 .map(IssuedCertificate::certificate)
                 .orElseThrow(EnrollmentRefusedException::new);
     }

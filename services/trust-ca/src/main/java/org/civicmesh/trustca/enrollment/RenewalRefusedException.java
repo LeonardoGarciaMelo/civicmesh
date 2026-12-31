@@ -4,7 +4,7 @@ package org.civicmesh.trustca.enrollment;
 public class RenewalRefusedException extends RuntimeException {
 
     RenewalRefusedException() {
-        super("Renewal refused: the certificate has expired or is unknown, or its agency is suspended."
+        super("Renewal refused: the certificate has expired, was revoked or is unknown, or its agency is suspended."
                 + " Ask an operator for a new enrollment token.");
     }
 }

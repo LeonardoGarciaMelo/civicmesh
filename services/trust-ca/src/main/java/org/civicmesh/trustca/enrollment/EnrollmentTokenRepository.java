@@ -12,6 +12,10 @@ public interface EnrollmentTokenRepository extends JpaRepository<EnrollmentToken
     /** Looks a token up by the hash of what the agency presents; the token itself is never stored. */
     Optional<EnrollmentToken> findByTokenHash(byte[] tokenHash);
 
+    @Modifying
+    @Query("delete from EnrollmentToken t where t.agencyId = :agencyId and t.usedAt is null")
+    void deleteUnused(UUID agencyId);
+
     /**
      * Uses a token up, atomically (rule 5). "Is it unused?" and "mark it used" are one statement, so of any number of
      * concurrent requests PostgreSQL lets exactly one change the row.

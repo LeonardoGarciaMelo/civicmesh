@@ -21,6 +21,7 @@ import picocli.CommandLine.Command;
             IssuingSignCommand.class,
             IssuingInstallCommand.class,
             IssueOperatorCommand.class,
+            RootCrlCommand.class,
             CommandLine.HelpCommand.class
         })
 public class CaCli {
