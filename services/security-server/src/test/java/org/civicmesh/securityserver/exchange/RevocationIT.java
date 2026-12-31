@@ -15,11 +15,14 @@ import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLSocket;
 import org.civicmesh.securityserver.TestCa;
 import org.civicmesh.securityserver.TestCa.Credentials;
+import org.civicmesh.securityserver.TestServers;
+import org.civicmesh.securityserver.identity.AgencyIdentity;
 import org.civicmesh.securityserver.identity.AgencyTrust;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.ssl.SslBundles;
 import org.springframework.context.ConfigurableApplicationContext;
 
 /**
@@ -75,7 +78,11 @@ class RevocationIT {
 
     @Test
     void aNewConnectionDoesNotRelyOnAnEarlierCheck() throws Exception {
-        SSLContext tls = server.getBean(AgencyTrust.class).clientContext();
+        SSLContext tls = server.getBean(AgencyTrust.class)
+                .clientContext(server.getBean(SslBundles.class)
+                        .getBundle(AgencyIdentity.SSL_BUNDLE)
+                        .getManagers()
+                        .getKeyManagers());
         connect(tls);
         ca.revoke(serverCredentials.certificate());
         Thread.sleep(1500); // longer than a TLS session may be resumed
@@ -140,7 +147,7 @@ class RevocationIT {
 
     /** Without connections left open by earlier calls. */
     private PeerClient newPeerClient() {
-        return new PeerClient(server.getBean(AgencyTrust.class));
+        return new PeerClient(server.getBean(AgencyTrust.class), server.getBean(SslBundles.class));
     }
 
     private Peer peer() {

@@ -26,16 +26,22 @@ trusted connection; signed messages and audit come in phase 3.
     because a resumed session skips the check.
   - *When called*, at every request, in the application. Spring Boot does not pass a trust manager on to Tomcat, and this
     also covers connections that were open before the revocation. The caller gets `401`, the log says why.
-- **Enrollment and renewal** (step 1.8c) are done by the security server itself over EST, replacing the certificate
-  without a restart. A separate agent such as certmonger or step is equally common, but would be one more thing to
-  install and watch in every agency.
-- **The agency's key is a file readable only by its owner (`0600`)**, outside the repository. It belongs to a certificate
-  that lasts 24 hours.
+- **The security server obtains and renews its own certificate** over EST. The first start exchanges a one-time token for
+  it; after 16 of its 24 hours it is renewed, with a new key, and replaced without a restart. A separate agent such as
+  certmonger or step is equally common, but would be one more thing to install and watch in every agency.
+  - *A lost answer costs nothing.* The new key is saved before the request is sent, and trust-ca gives the same key the
+    same certificate again. A failed renewal is retried every 5 minutes, for the remaining 8 hours.
+  - *What trust-ca returns is checked*: it must be for our key and our agency, and lead to the root.
+- **Key and certificate are kept in one file, readable only by its owner (`0600`)**, outside the repository, and replaced
+  in one step, so they always belong together. The server refuses a file that others can read, as ssh does.
 
 ## Consequences
 
 - Peer addresses are configured by hand. X-Road distributes them in a signed global configuration; CivicMesh has two
   agencies for now, and real DNS or Kubernetes service names can carry the same host names later.
+- The identity file must survive restarts. If it is lost, or the server is down for longer than its certificate lasts, an
+  operator must create a new token. The same goes after a suspension: a revoked certificate cannot be renewed.
+- In phase 8, on Kubernetes, cert-manager may take over enrollment and renewal; it is what most clusters use.
 - Whoever can read the key file can act as the agency until the certificate expires or is revoked. X-Road can keep this
   key in an HSM; the PKCS #11 support of ADR-0013 makes that possible here too.
 - trust-ca's plain HTTP port becomes critical: if neither OCSP nor a CRL downloaded earlier is available, agencies stop

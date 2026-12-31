@@ -1,7 +1,7 @@
 package org.civicmesh.securityserver.exchange;
 
 import java.security.Principal;
-import org.civicmesh.securityserver.identity.LocalAgency;
+import org.civicmesh.securityserver.identity.AgencyIdentity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -11,9 +11,9 @@ class IdentityController {
 
     static final String PATH = "/v1/identity";
 
-    private final LocalAgency self;
+    private final AgencyIdentity self;
 
-    IdentityController(LocalAgency self) {
+    IdentityController(AgencyIdentity self) {
         this.self = self;
     }
 

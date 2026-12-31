@@ -5,26 +5,12 @@ spring:
     # Callers are identified by certificate. Without this exclusion Spring Boot creates an in-memory user and prints
     # its generated password to the log.
     exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
-  ssl:
-    bundle:
-      pem:
-        # The agency's identity, used both to serve and to call other agencies (ADR-0017). No defaults on purpose:
-        # without these files the service refuses to start.
-        agency:
-          keystore:
-            # The agency's certificate followed by the issuing CA's.
-            certificate: file:${SECURITY_SERVER_CERTIFICATE}
-            private-key: file:${SECURITY_SERVER_PRIVATE_KEY}
-          truststore:
-            # The CivicMesh root CA, and nothing else.
-            certificate: file:${SECURITY_SERVER_ROOT_CERTIFICATE}
-          options:
-            enabled-protocols: TLSv1.3
 
 # For the other agencies' security servers. Nobody connects without a certificate.
 server:
   port: ${SECURITY_SERVER_PORT:9443}
   ssl:
+    # This agency's certificate, obtained and renewed by AgencyIdentity.
     bundle: agency
     client-auth: need
 
@@ -33,6 +19,16 @@ civicmesh:
     # Other agencies' security servers, comma-separated, e.g.
     # https://traffic-department.agencies.civicmesh.test:9443. The host name says which agency it must prove to be.
     peers: ${SECURITY_SERVER_PEERS:}
+    identity:
+      # This agency's private key and certificate. Created at the first start and replaced at every renewal, so the
+      # folder must be writable and survive restarts. Outside the repository (rule 6).
+      file: ${SECURITY_SERVER_IDENTITY_FILE:}
+      # The CivicMesh root CA certificate: the only thing trusted, in trust-ca as in other agencies.
+      root-certificate: ${SECURITY_SERVER_ROOT_CERTIFICATE:}
+      trust-ca-url: ${SECURITY_SERVER_TRUST_CA_URL:https://localhost:8443}
+      # Only for the first start: this agency's code and the one-time token an operator created for it.
+      agency: ${SECURITY_SERVER_AGENCY:}
+      enrollment-token: ${SECURITY_SERVER_ENROLLMENT_TOKEN:}
 
 management:
   server:

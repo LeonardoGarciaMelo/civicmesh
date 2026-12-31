@@ -8,13 +8,13 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import org.civicmesh.securityserver.TestCa;
 import org.civicmesh.securityserver.TestCa.Credentials;
+import org.civicmesh.securityserver.TestServers;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -128,25 +128,6 @@ class MutualTlsIT {
         }
     }
 
-    @Test
-    void refusesToStartWithACertificateThatIsNotAnAgencys() {
-        assertThatThrownBy(() -> TestServers.start(ca.operator("alice")).close())
-                .hasStackTraceContaining("The configured certificate is not an agency's");
-    }
-
-    @Test
-    void refusesToStartWithoutTheIssuingCaInTheFile() throws Exception {
-        Credentials complete = ca.agency("civil-registry");
-        String chain = Files.readString(complete.chain());
-        Path alone = Files.writeString(
-                files.resolve("alone.crt"), chain.substring(0, chain.lastIndexOf("-----BEGIN CERTIFICATE")));
-
-        assertThatThrownBy(() -> TestServers.start(
-                                new Credentials(alone, complete.key(), complete.root(), complete.certificate()))
-                        .close())
-                .hasStackTraceContaining("followed by the issuing CA's");
-    }
-
     private static PeerClient client() {
         return civilRegistry.getBean(PeerClient.class);
     }
@@ -167,7 +148,7 @@ class MutualTlsIT {
     }
 
     private static Path root() {
-        return ca.agency("civil-registry").root();
+        return ca.rootFile();
     }
 
     private static void assertRefusedByTls(HttpClient client) {

@@ -3,7 +3,7 @@ package org.civicmesh.securityserver.exchange;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import org.civicmesh.securityserver.identity.LocalAgency;
+import org.civicmesh.securityserver.identity.AgencyIdentity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.NestedExceptionUtils;
@@ -22,10 +22,10 @@ public class PeerMonitor {
 
     private final List<Peer> peers;
     private final PeerClient client;
-    private final LocalAgency self;
+    private final AgencyIdentity self;
     private final Map<String, Boolean> connected = new ConcurrentHashMap<>();
 
-    PeerMonitor(PeerProperties properties, PeerClient client, LocalAgency self) {
+    PeerMonitor(PeerProperties properties, PeerClient client, AgencyIdentity self) {
         this.peers = properties.peers().stream().map(Peer::at).toList();
         this.client = client;
         this.self = self;
