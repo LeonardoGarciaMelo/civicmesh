@@ -7,7 +7,7 @@
 
 A certificate may have to stop working before it expires: a stolen key, an agency that leaves. ADR-0007 requires relying
 parties to refuse a certificate whose revocation status they cannot establish. This ADR covers the decision to revoke
-and its publication through a CRL. OCSP is added with step 1.7c.
+and its publication through a CRL and OCSP.
 
 ## Decision
 
@@ -47,10 +47,27 @@ and its publication through a CRL. OCSP is added with step 1.7c.
 - trust-ca publishes the file next to its own CRL. It refuses to start with a list the root did not sign, or one that
   revokes its own issuing CA. A missing or expired list is only logged: renewals and revocations must keep working.
 
+**OCSP** (RFC 6960) answers about one certificate at a time, from the database, so a revocation is known at once.
+
+- **A delegated responder signs the answers**, not the CA: a P-256 key kept in memory, whose certificate is good for this
+  only, lasts 24 hours and is replaced after 16. The CA key in the HSM is used once a day instead of at every question,
+  and a stolen responder key cannot issue certificates. The certificate carries `ocsp-nocheck`, as is usual: checking it
+  would mean asking the responder about itself.
+- An answer may be reused for **10 minutes**. A nonce in the request is repeated in the answer (RFC 9654).
+- **"Good" means trust-ca issued it**: a serial number missing from its records gets "unknown", so a certificate forged
+  with a stolen key does not get our blessing. The CA/Browser Forum demands the same of public CAs.
+- Served by `POST` and `GET` on the plain HTTP port. `GET` carries the request in the address, in base64, which may
+  contain an encoded slash. Spring Security refuses those because they can be used to get around path rules; they are
+  allowed below `/ocsp/` on that port only, where the rest of the address is never read as a path.
+
 ## Consequences
 
-- A relying party that uses the CRL may accept a revoked certificate until its copy expires, at most 2 hours. OCSP will
-  shorten this.
+- A relying party that uses the CRL may accept a revoked certificate until its copy expires, at most 2 hours. With
+  OCSP it is 10 minutes, or none if it asks every time.
+- OCSP answers "unknown" for operators' certificates and trust-ca's own HTTPS certificate, which are not in its records.
+  A relying party that needs to check one falls back to the CRL.
+- A stolen responder key could sign false answers until its certificate expires, at most 24 hours, and could not be
+  revoked. This is the price of `ocsp-nocheck`, and why the certificate is short-lived.
 - If trust-ca is down for more than 1.5 hours the CRL may expire, and relying parties must then refuse every certificate.
 - An expired root CRL makes relying parties refuse every certificate. trust-ca warns every day of its last 30 days.
 - Revoking an issuing CA needs an extra ceremony, and relying parties may hold the old root CRL for up to a year. In that

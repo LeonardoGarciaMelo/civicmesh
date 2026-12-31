@@ -7,7 +7,7 @@ import org.springframework.boot.web.server.WebServerFactoryCustomizer;
 import org.springframework.stereotype.Component;
 
 /**
- * A second port, without TLS, for the CRL and the CA certificate (ADR-0009, ADR-0016). Both are signed, so HTTPS would add
+ * A second port, without TLS, for the CRLs, OCSP and the CA certificate (ADR-0009, ADR-0016). All are signed, so HTTPS would add
  * nothing, and would make checking one certificate depend on checking another first.
  *
  * <p>{@code SecurityConfiguration} refuses everything else on this port.
@@ -25,6 +25,8 @@ class PkiPort implements WebServerFactoryCustomizer<TomcatServletWebServerFactor
     public void customize(TomcatServletWebServerFactory factory) {
         Connector connector = new Connector();
         connector.setPort(port);
+        // OCSP requests in base64 may contain an encoded slash, which Tomcat refuses by default.
+        connector.setEncodedSolidusHandling("passthrough");
         factory.addAdditionalConnectors(connector);
     }
 }

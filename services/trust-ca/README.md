@@ -18,8 +18,8 @@ CA token (see [Getting started](../../README.md#getting-started) and the
 | `POST /.well-known/est/simpleenroll` | agency code + token (HTTP Basic) | Exchange a certificate request for a certificate |
 | `POST /.well-known/est/simplereenroll` | the agency's current certificate | Renew: exchange a request with a **new key** for the next certificate |
 
-On a second port, 8080, it serves over plain HTTP the signed files whose addresses are in the certificates:
-`GET /crl/issuing-ca.crl`, `GET /crl/root-ca.crl` and `GET /ca/issuing-ca.crt`.
+On a second port, 8080, it serves over plain HTTP what the addresses in the certificates point to, all of it signed:
+`GET /crl/issuing-ca.crl`, `GET /crl/root-ca.crl`, `GET /ca/issuing-ca.crt` and the OCSP responder, `/ocsp`.
 
 `/v1` answers with RFC 9457 problem details; writes accept an `Idempotency-Key`
 ([ADR-0015](../../docs/adr/0015-management-api-idempotency-and-csrf.md)). The `/.well-known/est` endpoints follow EST, RFC 7030
@@ -107,4 +107,11 @@ Within a minute the serial number appears in the published list. This checks the
 ```bash
 curl -s http://localhost:8080/ca/issuing-ca.crt | openssl x509 -inform DER -out ca/issuing-ca-published.crt
 curl -s http://localhost:8080/crl/issuing-ca.crl | openssl crl -inform DER -CAfile ca/issuing-ca-published.crt -noout -text
+```
+
+OCSP answers about one certificate, without the wait. The answer is `good`, `revoked`, or `unknown` for a certificate that
+is not in trust-ca's records, such as an operator's:
+
+```bash
+openssl ocsp -issuer ca/issuing-ca-published.crt -CAfile ca/issuing-ca-published.crt -partial_chain -cert agency/agency.crt -url http://localhost:8080/ocsp
 ```

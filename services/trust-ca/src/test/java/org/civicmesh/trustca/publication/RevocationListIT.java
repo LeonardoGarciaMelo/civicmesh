@@ -51,7 +51,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.tomcat.TomcatWebServer;
 import org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -237,15 +236,6 @@ class RevocationListIT {
     }
 
     private URI uri(String path) {
-        var connectors = ((TomcatWebServer) context.getWebServer())
-                .getTomcat()
-                .getService()
-                .findConnectors();
-        for (var connector : connectors) {
-            if (!connector.getSecure()) {
-                return URI.create("http://localhost:" + connector.getLocalPort() + path);
-            }
-        }
-        throw new AssertionError("no plain HTTP port");
+        return PlainHttpPort.uri(context, path);
     }
 }
