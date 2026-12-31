@@ -1,0 +1,53 @@
+spring:
+  application:
+    name: security-server
+  autoconfigure:
+    # Callers are identified by certificate. Without this exclusion Spring Boot creates an in-memory user and prints
+    # its generated password to the log.
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+  ssl:
+    bundle:
+      pem:
+        # The agency's identity, used both to serve and to call other agencies (ADR-0017). No defaults on purpose:
+        # without these files the service refuses to start.
+        agency:
+          keystore:
+            # The agency's certificate followed by the issuing CA's.
+            certificate: file:${SECURITY_SERVER_CERTIFICATE}
+            private-key: file:${SECURITY_SERVER_PRIVATE_KEY}
+          truststore:
+            # The CivicMesh root CA, and nothing else.
+            certificate: file:${SECURITY_SERVER_ROOT_CERTIFICATE}
+          options:
+            enabled-protocols: TLSv1.3
+
+# For the other agencies' security servers. Nobody connects without a certificate.
+server:
+  port: ${SECURITY_SERVER_PORT:9443}
+  ssl:
+    bundle: agency
+    client-auth: need
+
+civicmesh:
+  security-server:
+    # Other agencies' security servers, comma-separated, e.g.
+    # https://traffic-department.agencies.civicmesh.test:9443. The host name says which agency it must prove to be.
+    peers: ${SECURITY_SERVER_PEERS:}
+
+management:
+  server:
+    # Health probes cannot present a certificate, so they get their own port, reachable only from this machine.
+    port: ${SECURITY_SERVER_MANAGEMENT_PORT:9080}
+    address: ${SECURITY_SERVER_MANAGEMENT_ADDRESS:127.0.0.1}
+    # Otherwise it takes over the mutual TLS configured above.
+    ssl:
+      enabled: false
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true

@@ -86,13 +86,14 @@ flowchart LR
 ## Repository layout
 
 ```
-libs/problem-details/   RFC 9457 error catalog and shared error handling
-libs/pki/               certificate profile: keys, serial numbers, certificate building
-services/trust-ca/      certificate authority service (how to onboard an agency: services/trust-ca/README.md)
-tools/ca-cli/           offline CA tool for key ceremonies (root CA)
-infra/compose/          local Docker Compose stack
-docs/adr/               architecture decision records
-docs/SPEC.md            product specification
+libs/problem-details/      RFC 9457 error catalog and shared error handling
+libs/pki/                  certificate profile: keys, serial numbers, certificate building
+services/trust-ca/         certificate authority service (how to onboard an agency: services/trust-ca/README.md)
+services/security-server/  an agency's door to the other agencies, over mutual TLS
+tools/ca-cli/              offline CA tool for key ceremonies (root CA)
+infra/compose/             local Docker Compose stack
+docs/adr/                  architecture decision records
+docs/SPEC.md               product specification
 ```
 
 ## Getting started

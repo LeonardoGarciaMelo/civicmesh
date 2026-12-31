@@ -25,3 +25,4 @@ Format: a lightweight [MADR](https://adr.github.io/madr/). Copy [template.md](te
 | [0014](0014-mutual-tls-and-client-certificate-roles.md) | Mutual TLS and client certificate roles in trust-ca | Accepted |
 | [0015](0015-management-api-idempotency-and-csrf.md) | Management API: idempotency and cross-site requests | Accepted |
 | [0016](0016-certificate-revocation.md) | Certificate revocation | Accepted |
+| [0017](0017-security-server-and-inter-agency-mtls.md) | Security server and mutual TLS between agencies | Accepted |

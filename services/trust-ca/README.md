@@ -55,11 +55,12 @@ openssl base64 -d -in agency.p7.b64 | openssl pkcs7 -inform DER -print_certs -ou
 ```
 
 **4. Add the CA certificates and check.** EST returns only the agency's certificate. To be recognised over mTLS the agency
-must also present the issuing CA's, which `cacerts` provides.
+must also present the issuing CA's, right after its own. `cacerts` returns it together with the root in no particular order,
+which is fine for checking but not for presenting, so it is fetched by itself.
 
 ```bash
 curl --fail --cacert ../ca/root-ca.crt https://localhost:8443/.well-known/est/cacerts | openssl base64 -d | openssl pkcs7 -inform DER -print_certs -out ca-chain.crt
-cat agency.crt ca-chain.crt > agency-chain.crt
+(cat agency.crt; curl -s http://localhost:8080/ca/issuing-ca.crt | openssl x509 -inform DER) > agency-chain.crt
 openssl verify -CAfile ../ca/root-ca.crt -untrusted ca-chain.crt agency.crt
 curl --cacert ../ca/root-ca.crt --cert agency-chain.crt --key agency.key https://localhost:8443/v1/agencies/traffic-department
 ```
