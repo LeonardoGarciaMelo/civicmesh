@@ -20,7 +20,7 @@ import org.springframework.security.web.csrf.CsrfFilter;
 /**
  * Deny-by-default security baseline (rule 2, ADR-0006).
  *
- * <p>Only the health probes and EST's public information are open to anyone. The management API ({@code /v1}) is for operators,
+ * <p>Only the health probes, EST's public information and, over plain HTTP, the CRL and CA certificate are open to anyone. The management API ({@code /v1}) is for operators,
  * identified by their client certificate (ADR-0014). Every other request — including paths that do not exist, so that an anonymous caller cannot
  * even discover which endpoints exist — is refused.
  */
@@ -34,6 +34,29 @@ class SecurityConfiguration {
 
     /** RFC 7030 §4.1.2 and §4.5: neither should require authentication. */
     private static final String[] PUBLIC_EST_INFORMATION = {"/.well-known/est/cacerts", "/.well-known/est/csrattrs"};
+
+    /** The addresses written into every certificate for whoever checks it. */
+    private static final String[] PKI_PUBLICATION = {"/crl/issuing-ca.crl", "/ca/issuing-ca.crt"};
+
+    /**
+     * The port without TLS (ADR-0016): signed, public files and nothing else, whatever the caller presents. Comes first, so
+     * that no other rule can ever apply to an unencrypted request.
+     */
+    @Bean
+    @Order(0)
+    SecurityFilterChain plainHttpSecurityFilterChain(HttpSecurity http, ProblemDetailsSecurityHandlers problemHandlers)
+            throws Exception {
+        http.securityMatcher(request -> !request.isSecure())
+                .authorizeHttpRequests(authorize -> authorize
+                        .requestMatchers(HttpMethod.GET, PKI_PUBLICATION)
+                        .permitAll()
+                        .anyRequest()
+                        .denyAll())
+                .exceptionHandling(exceptions ->
+                        exceptions.authenticationEntryPoint(problemHandlers).accessDeniedHandler(problemHandlers))
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
+        return http.build();
+    }
 
     private static final String EST_RENEWAL = "/.well-known/est/simplereenroll";
 

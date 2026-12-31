@@ -1,6 +1,6 @@
 # trust-ca — the certificate authority service
 
-Registers agencies and issues their certificates. It serves HTTPS only, on port 8443, and needs PostgreSQL and an issuing
+Registers agencies and issues their certificates. It serves HTTPS on port 8443, and needs PostgreSQL and an issuing
 CA token (see [Getting started](../../README.md#getting-started) and the
 [key ceremony](../../tools/ca-cli/README.md)).
 
@@ -17,6 +17,9 @@ CA token (see [Getting started](../../README.md#getting-started) and the
 | `GET /.well-known/est/csrattrs` | anyone | What a certificate request must look like: a P-256 key, SHA-256 |
 | `POST /.well-known/est/simpleenroll` | agency code + token (HTTP Basic) | Exchange a certificate request for a certificate |
 | `POST /.well-known/est/simplereenroll` | the agency's current certificate | Renew: exchange a request with a **new key** for the next certificate |
+
+On a second port, 8080, it serves over plain HTTP the two signed files whose addresses are in every certificate:
+`GET /crl/issuing-ca.crl` and `GET /ca/issuing-ca.crt`.
 
 `/v1` answers with RFC 9457 problem details; writes accept an `Idempotency-Key`
 ([ADR-0015](../../docs/adr/0015-management-api-idempotency-and-csrf.md)). The `/.well-known/est` endpoints follow EST, RFC 7030
@@ -98,3 +101,10 @@ curl --cacert ca/root-ca.crt --cert operator/alice.crt --key operator/alice.key 
 ```
 
 For an operator's certificate, whose serial number is in the ceremony log, add `"unrecorded": true`.
+
+Within a minute the serial number appears in the published list. This checks the list's signature, then prints it:
+
+```bash
+curl -s http://localhost:8080/ca/issuing-ca.crt | openssl x509 -inform DER -out ca/issuing-ca-published.crt
+curl -s http://localhost:8080/crl/issuing-ca.crl | openssl crl -inform DER -CAfile ca/issuing-ca-published.crt -noout -text
+```

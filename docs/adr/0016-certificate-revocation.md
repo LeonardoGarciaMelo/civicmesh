@@ -6,8 +6,8 @@
 ## Context
 
 A certificate may have to stop working before it expires: a stolen key, an agency that leaves. ADR-0007 requires relying
-parties to refuse a certificate whose revocation status they cannot establish. This ADR covers the decision to revoke;
-how it is published (CRL and OCSP) is added with steps 1.7b and 1.7c.
+parties to refuse a certificate whose revocation status they cannot establish. This ADR covers the decision to revoke
+and its publication through a CRL. OCSP is added with step 1.7c.
 
 ## Decision
 
@@ -28,9 +28,25 @@ how it is published (CRL and OCSP) is added with steps 1.7b and 1.7c.
 - Revoking takes an exclusive lock on the agency and issuing takes a shared one (rule 5), so a certificate cannot slip
   through while its agency's are being revoked.
 
+**The CRL**
+
+- The issuing CA signs a full CRL (RFC 5280 §5), at the address already written in every certificate. It is valid for **2
+  hours** and signed again every **30 minutes**, or within a minute of a revocation. Enterprise CAs often sign one a day,
+  but agency certificates themselves last a day: a relying party caching such a list would learn of a revocation too late.
+- The list is signed by a job that compares the database with the last list, not while revoking. If the HSM is
+  unavailable, the revocation is still recorded and the list follows.
+- Its number grows across restarts and instances: it is kept in PostgreSQL, and a lock lets one instance sign at a time.
+- It is served, with the issuing CA's certificate, on a **second port over plain HTTP** (8080 by default), as ADR-0009
+  requires. Every other request without TLS is refused.
+
 ## Consequences
 
-- Until CRL and OCSP are published, only trust-ca itself honours a revocation.
+- A relying party that uses the CRL may accept a revoked certificate until its copy expires, at most 2 hours. OCSP will
+  shorten this.
+- If trust-ca is down for more than 1.5 hours the CRL may expire, and relying parties must then refuse every certificate.
+- The issuing CA certificate names its own CRL, signed by the offline root. It is not published yet.
+- The CRL address does not say which issuing CA key signed it. Before the yearly ceremony replaces that key, certificates
+  must get an address per CA, or the old ones could no longer be checked.
 - Revoking an agency's compromised certificate cuts it off until it enrolls again, also if it renewed legitimately in
   the meantime: the two cases cannot be told apart.
 - An operator can revoke their own certificate, even the last operator's. `ca-cli issue-operator` creates another.

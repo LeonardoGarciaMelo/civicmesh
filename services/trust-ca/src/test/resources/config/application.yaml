@@ -1,0 +1,4 @@
+# Merged over the real application.yaml. Tests start several applications at once: each needs its own free port.
+civicmesh:
+  trust-ca:
+    pki-port: 0

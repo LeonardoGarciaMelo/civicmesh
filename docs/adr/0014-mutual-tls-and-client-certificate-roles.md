@@ -11,7 +11,8 @@ do.
 
 ## Decision
 
-- **HTTPS only, TLS 1.3 only.** Every client is ours and recent; there is no legacy to support.
+- **HTTPS only, TLS 1.3 only.** Every client is ours and recent; there is no legacy to support. (ADR-0016 later added a
+  plain HTTP port for signed, public files only.)
 - **trust-ca issues its own server certificate** from its issuing CA at startup (24 hours, new key in memory), and
   renews it in process after two thirds of its lifetime, as step-ca does. It is published as a Spring Boot SSL bundle,
   so Tomcat picks up the new one without a restart.
