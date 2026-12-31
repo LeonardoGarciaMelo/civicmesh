@@ -19,4 +19,9 @@ public interface AgencyRepository extends JpaRepository<Agency, UUID> {
     @Lock(LockModeType.PESSIMISTIC_READ)
     @Query("select a from Agency a where a.code = :code")
     Optional<Agency> findByCodeForShare(String code);
+
+    /** As {@link #findByCodeForShare}, by identifier. */
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select a from Agency a where a.id = :id")
+    Optional<Agency> findByIdForShare(UUID id);
 }

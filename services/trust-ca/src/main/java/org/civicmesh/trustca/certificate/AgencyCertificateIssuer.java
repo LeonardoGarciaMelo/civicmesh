@@ -1,5 +1,6 @@
 package org.civicmesh.trustca.certificate;
 
+import java.math.BigInteger;
 import java.security.PublicKey;
 import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
@@ -40,20 +41,36 @@ public class AgencyCertificateIssuer {
     }
 
     /**
-     * Issues a certificate for {@code agency} and records it, within the caller's transaction. The caller has decided
+     * Issues an agency's first certificate and records it, within the caller's transaction. The caller has decided
      * that the agency may have one; the subject comes from the registry, never from the request (ADR-0007).
      *
      * @param publicKey a key whose possession was proven by a verified CSR
-     * @param enrollmentTokenId the token it was requested with, or null for a renewal
+     * @param enrollmentTokenId the token it was requested with
      * @throws KeyAlreadyCertifiedException if the key already has a certificate (ADR-0008); nothing is recorded
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public X509Certificate issue(Agency agency, PublicKey publicKey, @Nullable UUID enrollmentTokenId) {
+    public X509Certificate issue(Agency agency, PublicKey publicKey, UUID enrollmentTokenId) {
+        return issue(agency, publicKey, enrollmentTokenId, null);
+    }
+
+    /**
+     * As {@link #issue}, for an agency that proved its identity with a certificate it already has.
+     *
+     * @param renewedFrom serial number of that certificate
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public X509Certificate renew(Agency agency, PublicKey publicKey, BigInteger renewedFrom) {
+        return issue(agency, publicKey, null, renewedFrom);
+    }
+
+    private X509Certificate issue(
+            Agency agency, PublicKey publicKey, @Nullable UUID enrollmentTokenId, @Nullable BigInteger renewedFrom) {
         Instant now = clock.instant();
         X509Certificate certificate = EndEntityCertificates.agency(
                 issuingCa.certificate(), issuingCa.privateKey(), publicKey, agency.code(), endpoints, now, random);
         try {
-            certificates.saveAndFlush(IssuedCertificate.record(certificate, agency.id(), enrollmentTokenId, now));
+            certificates.saveAndFlush(
+                    IssuedCertificate.record(certificate, agency.id(), enrollmentTokenId, renewedFrom, now));
         } catch (DataIntegrityViolationException e) {
             // Left to the database on purpose: checking first would leave a gap between the check and the insert.
             if (String.valueOf(e.getMostSpecificCause().getMessage())

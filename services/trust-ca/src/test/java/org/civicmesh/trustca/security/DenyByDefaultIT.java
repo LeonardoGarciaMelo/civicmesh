@@ -117,7 +117,7 @@ class DenyByDefaultIT {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/.well-known/est/simplereenroll", "/.well-known/est/serverkeygen", "/.well-known/est"})
+    @ValueSource(strings = {"/.well-known/est/simplereenroll/", "/.well-known/est/serverkeygen", "/.well-known/est"})
     void unimplementedEstOperationsAreRefused(String path) throws Exception {
         assertThat(send("POST", path).statusCode()).isEqualTo(401);
     }
@@ -147,7 +147,8 @@ class DenyByDefaultIT {
 
         // Guard against a vacuous pass: the probe endpoints must have been discovered and checked.
         assertThat(checked)
-                .contains("GET /v1/probe", "POST /v1/probe", "POST /v1/agencies", "POST /.well-known/est/simpleenroll");
+                .contains("GET /v1/probe", "POST /v1/probe", "POST /v1/agencies")
+                .contains("POST /.well-known/est/simpleenroll", "POST /.well-known/est/simplereenroll");
     }
 
     /** Turns {@code /v1/agencies/{id}/**} into a callable path such as {@code /v1/agencies/1/x}. */

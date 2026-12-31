@@ -42,6 +42,10 @@ public class IssuedCertificate implements Persistable<BigInteger> {
     @Column(name = "enrollment_token_id", updatable = false)
     private @Nullable UUID enrollmentTokenId;
 
+    /** Serial number of the certificate this one was requested with; null unless it is a renewal. */
+    @Column(name = "renewed_from", updatable = false, precision = 39, scale = 0)
+    private @Nullable BigInteger renewedFrom;
+
     @Column(name = "subject_dn", nullable = false, updatable = false, length = 500)
     private String subjectDn;
 
@@ -68,14 +72,19 @@ public class IssuedCertificate implements Persistable<BigInteger> {
 
     /** Records a certificate that was just signed for {@code agencyId}. */
     public static IssuedCertificate record(X509Certificate certificate, UUID agencyId, Instant now) {
-        return record(certificate, agencyId, null, now);
+        return record(certificate, agencyId, null, null, now);
     }
 
-    /** As above, for a first certificate obtained with an enrollment token. */
+    /** As above, saying where it came from: an enrollment token, or the certificate it renews. */
     public static IssuedCertificate record(
-            X509Certificate certificate, UUID agencyId, @Nullable UUID enrollmentTokenId, Instant now) {
+            X509Certificate certificate,
+            UUID agencyId,
+            @Nullable UUID enrollmentTokenId,
+            @Nullable BigInteger renewedFrom,
+            Instant now) {
         IssuedCertificate issued = new IssuedCertificate();
         issued.enrollmentTokenId = enrollmentTokenId;
+        issued.renewedFrom = renewedFrom;
         issued.serialNumber = certificate.getSerialNumber();
         issued.agencyId = agencyId;
         issued.subjectDn = certificate.getSubjectX500Principal().getName();
@@ -131,6 +140,10 @@ public class IssuedCertificate implements Persistable<BigInteger> {
 
     public UUID agencyId() {
         return agencyId;
+    }
+
+    public @Nullable BigInteger renewedFrom() {
+        return renewedFrom;
     }
 
     public String subjectDn() {
