@@ -12,20 +12,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
-import javax.net.ssl.SSLParameters;
-import org.civicmesh.securityserver.SecurityServerApplication;
 import org.civicmesh.securityserver.TestCa;
 import org.civicmesh.securityserver.TestCa.Credentials;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.boot.builder.SpringApplicationBuilder;
-import org.springframework.boot.ssl.SslBundle;
-import org.springframework.boot.ssl.pem.PemSslStoreBundle;
-import org.springframework.boot.ssl.pem.PemSslStoreDetails;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.web.client.RestClientException;
 
@@ -42,8 +35,8 @@ class MutualTlsIT {
     @BeforeAll
     static void startBoth() {
         ca = new TestCa(files);
-        trafficDepartment = start(ca.agency("traffic-department"));
-        civilRegistry = start(
+        trafficDepartment = TestServers.start(ca.agency("traffic-department"));
+        civilRegistry = TestServers.start(
                 ca.agency("civil-registry"),
                 "--civicmesh.security-server.peers=" + addressOf("traffic-department") + ","
                         + addressOf("business-registry"));
@@ -53,6 +46,7 @@ class MutualTlsIT {
     static void stopBoth() {
         civilRegistry.close();
         trafficDepartment.close();
+        ca.close();
     }
 
     @Test
@@ -82,29 +76,32 @@ class MutualTlsIT {
 
     @Test
     void nobodyConnectsWithoutACertificate() {
-        assertRefusedByTls(client(null, "TLSv1.3"));
+        assertRefusedByTls(TestServers.client(root(), null, "TLSv1.3"));
     }
 
     @Test
     void anExpiredCertificateIsRefused() {
-        assertRefusedByTls(client(ca.agency("civil-registry", Instant.now().minus(Duration.ofDays(2))), "TLSv1.3"));
+        assertRefusedByTls(TestServers.client(
+                root(), ca.agency("civil-registry", Instant.now().minus(Duration.ofDays(2))), "TLSv1.3"));
     }
 
     @Test
     void aCertificateFromAnImpostorCaIsRefused() {
-        Credentials forged = new TestCa(files).agency("civil-registry");
+        TestCa impostor = new TestCa(files);
+        Credentials forged = impostor.agency("civil-registry");
+        impostor.close();
 
-        assertRefusedByTls(client(new Credentials(forged.chain(), forged.key(), root()), "TLSv1.3"));
+        assertRefusedByTls(TestServers.client(root(), forged, "TLSv1.3"));
     }
 
     @Test
     void olderTlsVersionsAreRefused() {
-        assertRefusedByTls(client(ca.agency("civil-registry"), "TLSv1.2"));
+        assertRefusedByTls(TestServers.client(root(), ca.agency("civil-registry"), "TLSv1.2"));
     }
 
     @Test
     void anOperatorIsNotAnAgency() throws Exception {
-        var response = get(client(ca.operator("alice"), "TLSv1.3"), exchange("/v1/identity"));
+        var response = get(TestServers.client(root(), ca.operator("alice"), "TLSv1.3"), exchange("/v1/identity"));
 
         assertThat(response.statusCode()).isEqualTo(401);
         assertThat(response.body()).contains("/unauthenticated");
@@ -112,7 +109,7 @@ class MutualTlsIT {
 
     @Test
     void anAgencyMayDoNothingThatIsNotListed() throws Exception {
-        HttpClient agency = client(ca.agency("civil-registry"), "TLSv1.3");
+        HttpClient agency = TestServers.client(root(), ca.agency("civil-registry"), "TLSv1.3");
 
         for (String path : List.of("/", "/v1/anything", "/actuator/health", "/error")) {
             assertThat(get(agency, exchange(path)).statusCode()).as(path).isEqualTo(403);
@@ -133,7 +130,7 @@ class MutualTlsIT {
 
     @Test
     void refusesToStartWithACertificateThatIsNotAnAgencys() {
-        assertThatThrownBy(() -> start(ca.operator("alice")).close())
+        assertThatThrownBy(() -> TestServers.start(ca.operator("alice")).close())
                 .hasStackTraceContaining("The configured certificate is not an agency's");
     }
 
@@ -144,20 +141,10 @@ class MutualTlsIT {
         Path alone = Files.writeString(
                 files.resolve("alone.crt"), chain.substring(0, chain.lastIndexOf("-----BEGIN CERTIFICATE")));
 
-        assertThatThrownBy(() -> start(new Credentials(alone, complete.key(), complete.root()))
+        assertThatThrownBy(() -> TestServers.start(
+                                new Credentials(alone, complete.key(), complete.root(), complete.certificate()))
                         .close())
                 .hasStackTraceContaining("followed by the issuing CA's");
-    }
-
-    private static ConfigurableApplicationContext start(Credentials credentials, String... more) {
-        List<String> arguments = new ArrayList<>(List.of(
-                "--SECURITY_SERVER_CERTIFICATE=" + credentials.chain(),
-                "--SECURITY_SERVER_PRIVATE_KEY=" + credentials.key(),
-                "--SECURITY_SERVER_ROOT_CERTIFICATE=" + credentials.root(),
-                "--server.port=0",
-                "--management.server.port=0"));
-        arguments.addAll(List.of(more));
-        return new SpringApplicationBuilder(SecurityServerApplication.class).run(arguments.toArray(String[]::new));
     }
 
     private static PeerClient client() {
@@ -189,20 +176,5 @@ class MutualTlsIT {
 
     private static HttpResponse<String> get(HttpClient client, URI uri) throws Exception {
         return client.send(HttpRequest.newBuilder(uri).build(), HttpResponse.BodyHandlers.ofString());
-    }
-
-    private static HttpClient client(Credentials credentials, String protocol) {
-        PemSslStoreDetails own = credentials == null
-                ? null
-                : PemSslStoreDetails.forCertificate("file:" + credentials.chain())
-                        .withPrivateKey("file:" + credentials.key());
-        PemSslStoreDetails trusted =
-                PemSslStoreDetails.forCertificate("file:" + (credentials == null ? root() : credentials.root()));
-        SSLParameters parameters = new SSLParameters();
-        parameters.setProtocols(new String[] {protocol});
-        return HttpClient.newBuilder()
-                .sslContext(SslBundle.of(new PemSslStoreBundle(own, trusted)).createSslContext())
-                .sslParameters(parameters)
-                .build();
     }
 }

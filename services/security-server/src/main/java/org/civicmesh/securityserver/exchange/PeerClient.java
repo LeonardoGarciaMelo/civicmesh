@@ -3,9 +3,7 @@ package org.civicmesh.securityserver.exchange;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import javax.net.ssl.SSLParameters;
-import org.civicmesh.securityserver.identity.LocalAgency;
-import org.springframework.boot.ssl.SslBundle;
-import org.springframework.boot.ssl.SslBundles;
+import org.civicmesh.securityserver.identity.AgencyTrust;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -19,13 +17,12 @@ public class PeerClient {
 
     private final RestClient http;
 
-    PeerClient(SslBundles bundles) {
-        SslBundle bundle = bundles.getBundle(LocalAgency.SSL_BUNDLE);
+    PeerClient(AgencyTrust trust) {
         SSLParameters tls = new SSLParameters();
-        tls.setProtocols(bundle.getOptions().getEnabledProtocols());
+        tls.setProtocols(new String[] {"TLSv1.3"});
         // This client always checks that the certificate carries the host name it called; see Peer.
         var requests = new JdkClientHttpRequestFactory(HttpClient.newBuilder()
-                .sslContext(bundle.createSslContext())
+                .sslContext(trust.clientContext())
                 .sslParameters(tls)
                 .connectTimeout(CONNECT_TIMEOUT)
                 .build());

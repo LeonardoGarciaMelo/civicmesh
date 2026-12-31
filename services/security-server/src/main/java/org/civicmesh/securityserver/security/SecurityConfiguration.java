@@ -3,6 +3,7 @@ package org.civicmesh.securityserver.security;
 import java.security.cert.X509Certificate;
 import org.civicmesh.pki.CertificateSubject;
 import org.civicmesh.problem.security.ProblemDetailsSecurityHandlers;
+import org.civicmesh.securityserver.identity.AgencyTrust;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -14,6 +15,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.preauth.PreAuthenticatedAuthenticationToken;
+import org.springframework.security.web.authentication.preauth.x509.X509AuthenticationFilter;
 
 /** Deny-by-default security baseline (rule 2, ADR-0006): everything not listed here is refused. */
 @Configuration(proxyBeanMethods = false)
@@ -45,9 +47,10 @@ class SecurityConfiguration {
     /** The port other agencies use. TLS has already refused whoever has no valid CivicMesh certificate. */
     @Bean
     @Order(1)
-    SecurityFilterChain exchangeSecurityFilterChain(HttpSecurity http, ProblemDetailsSecurityHandlers problemHandlers)
-            throws Exception {
-        http.authorizeHttpRequests(authorize -> authorize
+    SecurityFilterChain exchangeSecurityFilterChain(
+            HttpSecurity http, AgencyTrust trust, ProblemDetailsSecurityHandlers problemHandlers) throws Exception {
+        http.addFilterBefore(new RevocationFilter(trust, problemHandlers), X509AuthenticationFilter.class)
+                .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.GET, "/v1/identity")
                         .hasRole(AGENCY)
                         .anyRequest()

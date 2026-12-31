@@ -1,7 +1,8 @@
 # security-server — an agency's door to the others
 
 Every agency runs one, with its own certificate. It accepts connections from other agencies' security servers and calls
-them, over mutual TLS: each side proves who it is. Why it works this way is in
+them, over mutual TLS: each side proves who it is, and each asks trust-ca whether the other's certificate was revoked. If
+there is no answer, the other side is refused. Why it works this way is in
 [ADR-0017](../../docs/adr/0017-security-server-and-inter-agency-mtls.md).
 
 | Endpoint | Port | Caller | Purpose |
@@ -22,14 +23,28 @@ them, over mutual TLS: each side proves who it is. Why it works this way is in
 **1. Names.** The agencies' addresses do not exist in DNS. Point them at this machine by adding a line to `/etc/hosts`:
 
 ```
-127.0.0.1 traffic-department.agencies.civicmesh.test civil-registry.agencies.civicmesh.test
+127.0.0.1 traffic-department.agencies.civicmesh.test civil-registry.agencies.civicmesh.test pki.civicmesh.test
 ```
 
 **2. Certificates.** Enroll both agencies as shown in the [trust-ca README](../trust-ca/README.md#onboarding-an-agency-with-curl),
 each in its own folder, `~/.civicmesh/traffic-department` and `~/.civicmesh/civil-registry`. The steps leave
 `agency.key` and `agency-chain.crt` in each. Certificates last 24 hours.
 
-**3. Start them,** each in its own terminal, from the repository root:
+**3. Revocation.** The certificates say that it is checked at `http://pki.civicmesh.test`, port 80, but trust-ca listens on
+8080. While you try this out, pass one on to the other in a separate terminal (Ctrl+C ends it and leaves nothing behind):
+
+```bash
+docker run --rm --network host alpine/socat TCP-LISTEN:80,bind=127.0.0.1,fork,reuseaddr TCP:127.0.0.1:8080
+```
+
+trust-ca must also publish the root CA's revocation list: set `TRUST_CA_ROOT_CRL` as described in the
+[key ceremony](../../tools/ca-cli/README.md). To see that both answer:
+
+```bash
+curl -s http://pki.civicmesh.test/crl/root-ca.crl | openssl crl -inform DER -noout -issuer -nextupdate
+```
+
+**4. Start them,** each in its own terminal, from the repository root:
 
 ```bash
 ./mvnw -pl services/security-server -am package -DskipTests
@@ -58,3 +73,6 @@ Within a minute both log `Connected to agency ...: each side verified the other`
 cd ~/.civicmesh
 curl --cacert ca/root-ca.crt --cert civil-registry/agency-chain.crt --key civil-registry/agency.key https://traffic-department.agencies.civicmesh.test:9443/v1/identity
 ```
+
+Now [revoke](../trust-ca/README.md#revoking) the civil registry's certificate and ask again: the answer is `401`, and the
+traffic department's log says `REVOKED`.
